@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import ChartPie from 'lucide-react/dist/esm/icons/chart-pie.js';
 import Check from 'lucide-react/dist/esm/icons/check.js';
@@ -7,14 +7,24 @@ import Ellipsis from 'lucide-react/dist/esm/icons/ellipsis.js';
 import FileUp from 'lucide-react/dist/esm/icons/file-up.js';
 import LayoutGrid from 'lucide-react/dist/esm/icons/layout-grid.js';
 import LogOut from 'lucide-react/dist/esm/icons/log-out.js';
+import MessageSquareWarning from 'lucide-react/dist/esm/icons/message-square-warning.js';
+import Moon from 'lucide-react/dist/esm/icons/moon.js';
 import Repeat from 'lucide-react/dist/esm/icons/repeat.js';
 import ShieldUser from 'lucide-react/dist/esm/icons/shield-user.js';
-import SlidersHorizontal from 'lucide-react/dist/esm/icons/sliders-horizontal.js';
+import Sun from 'lucide-react/dist/esm/icons/sun.js';
 import Tags from 'lucide-react/dist/esm/icons/tags.js';
 import TextAlignStart from 'lucide-react/dist/esm/icons/text-align-start.js';
 import Wallet from 'lucide-react/dist/esm/icons/wallet.js';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import {
+    AccountAvatar,
+    AccountMenu,
+    ADMIN_HREF,
+    SETTINGS_HREF,
+    ThemeSwitch,
+    useAccount,
+} from '@/components/account-menu';
 import { BrandLockup, BrandSymbol } from '@/components/brand-lockup';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import {
@@ -25,7 +35,6 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { useCurrentUrl } from '@/hooks/use-current-url';
-import { clearInactivityLogoutState } from '@/hooks/use-inactivity-logout';
 import { useInactivityLogout } from '@/hooks/use-inactivity-logout';
 import { cn } from '@/lib/utils';
 import { logout } from '@/routes';
@@ -42,13 +51,6 @@ type Destination = {
 };
 
 const SUBSCRIPTIONS_HREF = '/subscriptions';
-
-const ADMIN: Destination = {
-    title: 'Admin',
-    href: '/admin',
-    icon: ShieldUser,
-    external: true,
-};
 
 const PRIMARY: Destination[] = [
     { title: 'Overview', href: '/dashboard', icon: LayoutGrid },
@@ -69,13 +71,6 @@ const PRIMARY: Destination[] = [
         matches: ['/imports'],
     },
 ];
-
-const SETTINGS: Destination = {
-    title: 'Settings',
-    href: '/settings/profile',
-    icon: SlidersHorizontal,
-    matches: ['/settings'],
-};
 
 /** Phone bottom tabs: the four most used places, the rest under More. */
 const TAB_HREFS = ['/dashboard', '/activity', '/budgets', '/wallets'];
@@ -203,8 +198,7 @@ function RailLink({
 function Rail({ compact }: { compact: boolean }) {
     const isActive = useIsActive();
     const needsAttention = useNeedsAttention();
-    const { auth } = usePage<{ auth: { user: { is_admin?: boolean } } }>()
-        .props;
+
     return (
         <aside
             className={cn(
@@ -235,34 +229,26 @@ function Rail({ compact }: { compact: boolean }) {
                 ))}
             </nav>
 
-            <div className="mt-auto flex flex-col gap-1.5 border-t border-sidebar-border pt-5">
-                {auth.user?.is_admin ? (
-                    <RailLink
-                        destination={ADMIN}
-                        active={false}
-                        compact={compact}
-                    />
-                ) : null}
-                <RailLink
-                    destination={SETTINGS}
-                    active={isActive(SETTINGS)}
-                    compact={compact}
-                />
+            <div className="mt-auto border-t border-sidebar-border pt-4">
+                <AccountMenu compact={compact} />
             </div>
         </aside>
     );
 }
 
+const sheetRowClass =
+    'flex min-h-12 w-full items-center gap-3.5 rounded-xl px-4 text-[15px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground';
+
 function PhoneTabs() {
     const isActive = useIsActive();
     const needsAttention = useNeedsAttention();
     const [moreOpen, setMoreOpen] = useState(false);
-    const { auth } = usePage<{ auth: { user: { is_admin?: boolean } } }>()
-        .props;
-    const extra = [...MORE, ...(auth.user?.is_admin ? [ADMIN] : []), SETTINGS];
-    const moreActive = extra.some((destination) => isActive(destination));
+    const account = useAccount();
+    const moreActive =
+        account.settingsActive ||
+        MORE.some((destination) => isActive(destination));
     const moreAttention =
-        extra.map((destination) => needsAttention(destination)).find(Boolean) ??
+        MORE.map((destination) => needsAttention(destination)).find(Boolean) ??
         null;
 
     return (
@@ -352,7 +338,7 @@ function PhoneTabs() {
                         </SheetDescription>
                     </SheetHeader>
                     <div className="flex flex-col gap-1">
-                        {extra.map((destination) => (
+                        {MORE.map((destination) => (
                             <div
                                 key={destination.href}
                                 onClick={() => setMoreOpen(false)}
@@ -365,14 +351,83 @@ function PhoneTabs() {
                                 />
                             </div>
                         ))}
+                    </div>
+
+                    <div className="mt-2 flex flex-col gap-1 border-t border-border pt-3">
+                        <Link
+                            href={SETTINGS_HREF}
+                            prefetch
+                            onClick={() => setMoreOpen(false)}
+                            aria-current={
+                                account.settingsActive ? 'page' : undefined
+                            }
+                            className={cn(
+                                'flex min-h-14 items-center gap-3.5 rounded-xl px-3 transition-colors',
+                                account.settingsActive
+                                    ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                                    : 'hover:bg-accent/50',
+                            )}
+                        >
+                            <AccountAvatar />
+                            <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[15px] font-medium">
+                                    {account.displayName}
+                                </span>
+                                <span className="block truncate text-sm text-muted-foreground">
+                                    Profile and settings
+                                </span>
+                            </span>
+                        </Link>
+                        {account.isAdmin ? (
+                            <a href={ADMIN_HREF} className={sheetRowClass}>
+                                <ShieldUser
+                                    className="size-[22px]"
+                                    strokeWidth={1.75}
+                                />
+                                Admin
+                            </a>
+                        ) : null}
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={account.isDark}
+                            onClick={account.toggleDark}
+                            className={cn(sheetRowClass, 'text-left')}
+                        >
+                            {account.isDark ? (
+                                <Moon
+                                    className="size-[22px]"
+                                    strokeWidth={1.75}
+                                />
+                            ) : (
+                                <Sun
+                                    className="size-[22px]"
+                                    strokeWidth={1.75}
+                                />
+                            )}
+                            Dark mode
+                            <ThemeSwitch on={account.isDark} />
+                        </button>
+                        {account.reportHref ? (
+                            <a
+                                href={account.reportHref}
+                                className={sheetRowClass}
+                            >
+                                <MessageSquareWarning
+                                    className="size-[22px]"
+                                    strokeWidth={1.75}
+                                />
+                                Report a problem
+                            </a>
+                        ) : null}
                         <Link
                             href={logout()}
                             as="button"
-                            onClick={() => {
-                                clearInactivityLogoutState();
-                                router.flushAll();
-                            }}
-                            className="flex min-h-12 items-center gap-3.5 rounded-xl px-4 text-left text-[15px] text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                            onClick={account.logOut}
+                            className={cn(
+                                sheetRowClass,
+                                'text-left text-destructive hover:text-destructive',
+                            )}
                         >
                             <LogOut
                                 className="size-[22px]"
