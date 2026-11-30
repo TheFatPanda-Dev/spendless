@@ -118,6 +118,12 @@ class BankAccountController extends Controller
             $updates['merchant_name'] = $request->validated('merchant_name');
         }
 
+        // A rename the user typed survives later imports and syncs.
+        if ((array_key_exists('name', $updates) && $updates['name'] !== $bankTransaction->name)
+            || (array_key_exists('merchant_name', $updates) && $updates['merchant_name'] !== $bankTransaction->merchant_name)) {
+            $updates['details_manually_set'] = true;
+        }
+
         if ($updates !== []) {
             $bankTransaction->forceFill($updates)->save();
         }

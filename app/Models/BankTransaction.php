@@ -16,6 +16,7 @@ class BankTransaction extends Model
         'bank_account_id',
         'category_id',
         'category_manually_set',
+        'details_manually_set',
         'transfer_account_id',
         'transfer_partner_id',
         'external_uid',
@@ -36,8 +37,48 @@ class BankTransaction extends Model
             'amount' => 'decimal:2',
             'pending' => 'boolean',
             'category_manually_set' => 'boolean',
+            'details_manually_set' => 'boolean',
             'tag_rules_applied' => 'boolean',
         ];
+    }
+
+    /** Text the bank sends that the user may rewrite; a re-import or sync keeps the rewrite. */
+    public const DETAIL_COLUMNS = ['name', 'merchant_name', 'payee', 'description'];
+
+    /**
+     * Insert or update rows from a bank, keyed by account and external uid. Rows the user
+     * renamed keep their name, payee and description; everything else is refreshed.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @param  list<string>  $update
+     */
+    public static function upsertFromBank(array $rows, array $update): void
+    {
+        if ($rows === []) {
+            return;
+        }
+
+        $edited = [];
+
+        foreach (collect($rows)->groupBy('bank_account_id') as $accountId => $accountRows) {
+            foreach (static::query()
+                ->where('bank_account_id', $accountId)
+                ->where('details_manually_set', true)
+                ->whereIn('external_uid', $accountRows->pluck('external_uid')->all())
+                ->pluck('external_uid') as $uid) {
+                $edited[$accountId.'|'.$uid] = true;
+            }
+        }
+
+        [$keep, $refresh] = collect($rows)->partition(fn (array $row): bool => isset($edited[$row['bank_account_id'].'|'.$row['external_uid']]));
+
+        if ($refresh->isNotEmpty()) {
+            static::query()->upsert($refresh->values()->all(), ['bank_account_id', 'external_uid'], $update);
+        }
+
+        if ($keep->isNotEmpty()) {
+            static::query()->upsert($keep->values()->all(), ['bank_account_id', 'external_uid'], array_values(array_diff($update, self::DETAIL_COLUMNS)));
+        }
     }
 
     public function tags(): BelongsToMany

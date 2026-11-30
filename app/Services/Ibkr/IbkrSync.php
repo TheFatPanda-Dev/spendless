@@ -192,9 +192,8 @@ class IbkrSync
         }
 
         foreach (array_chunk($rows, 400) as $chunk) {
-            BankTransaction::query()->upsert(
+            BankTransaction::upsertFromBank(
                 $chunk,
-                ['bank_account_id', 'external_uid'],
                 ['name', 'merchant_name', 'description', 'amount', 'currency', 'date', 'updated_at'],
             );
         }

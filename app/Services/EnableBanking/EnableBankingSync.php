@@ -209,9 +209,8 @@ class EnableBankingSync
         foreach (array_chunk($records, self::UPSERT_CHUNK) as $chunk) {
             // category_id is left out of the update list so existing (and user-chosen)
             // categories are never overwritten by a re-sync.
-            BankTransaction::query()->upsert(
+            BankTransaction::upsertFromBank(
                 $chunk,
-                ['bank_account_id', 'external_uid'],
                 ['bank_connection_id', 'name', 'merchant_name', 'description', 'amount', 'currency', 'date', 'pending', 'updated_at'],
             );
         }
