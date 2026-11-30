@@ -8,6 +8,7 @@ use App\Models\BankSyncRun;
 use App\Models\BankTransaction;
 use App\Services\EnableBanking\SyncSchedule;
 use App\Services\Tags\TagRules;
+use App\Services\Transfers\TransferMatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ class PlaidSync
         private readonly PlaidClient $client,
         private readonly ResolveBankTransactionCategory $resolveCategory,
         private readonly TagRules $tagRules,
+        private readonly TransferMatcher $transfers,
     ) {}
 
     /**
@@ -91,6 +93,7 @@ class PlaidSync
 
             if ($connection->user !== null) {
                 $this->tagRules->applyToNew($connection->user);
+                $this->transfers->match($connection->user);
             }
 
             $attempts = $notReady ? (int) ($metadata['not_ready_attempts'] ?? 0) + 1 : 0;

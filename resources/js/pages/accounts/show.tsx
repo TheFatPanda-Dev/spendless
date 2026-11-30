@@ -22,6 +22,10 @@ import {
 import type { TagColorOption, TagOption } from '@/components/tag-chip';
 import { TransactionEditor } from '@/components/transaction-editor';
 import { TransactionLedger } from '@/components/transaction-ledger';
+import type {
+    TransferAccountOption,
+    TransferFields,
+} from '@/components/transfer-link';
 import { Button } from '@/components/ui/button';
 import { useSyncAllConnections } from '@/hooks/use-sync-all-connections';
 import AppLayout from '@/layouts/app-layout';
@@ -82,7 +86,7 @@ type Transaction = {
     date: string | null;
     pending: boolean;
     tag_ids: number[];
-};
+} & TransferFields;
 
 type Props = {
     account: Account;
@@ -95,6 +99,7 @@ type Props = {
     categoryColors: TagColorOption[];
     tags: TagOption[];
     transactions: Transaction[];
+    transferAccounts: TransferAccountOption[];
     addTransaction: AddTransactionOptions;
 };
 
@@ -134,6 +139,7 @@ export default function AccountShow({
     categoryColors,
     tags,
     transactions,
+    transferAccounts,
     addTransaction,
 }: Props) {
     const locale = useLocale();
@@ -522,6 +528,7 @@ export default function AccountShow({
                                 colors={categoryColors}
                                 reload={RELOAD}
                                 from="account"
+                                transferAccounts={transferAccounts}
                                 onClose={() => setOpenId(null)}
                             />
                         )}

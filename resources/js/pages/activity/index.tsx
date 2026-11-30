@@ -21,6 +21,12 @@ import {
 import type { TagColorOption, TagOption } from '@/components/tag-chip';
 import { TransactionEditor } from '@/components/transaction-editor';
 import { TransactionLedger } from '@/components/transaction-ledger';
+import { TransfersToConfirm } from '@/components/transfer-link';
+import type {
+    TransferAccountOption,
+    TransferFields,
+    TransferPair,
+} from '@/components/transfer-link';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
@@ -52,7 +58,7 @@ type Transaction = {
     date: string | null;
     pending: boolean;
     tag_ids: number[];
-};
+} & TransferFields;
 
 type Filters = {
     type: 'all' | 'expense' | 'income' | 'transfer';
@@ -66,6 +72,8 @@ type Props = {
     month: Month;
     filters: Filters;
     transactions: Transaction[];
+    transferSuggestions: TransferPair[];
+    transferAccounts: TransferAccountOption[];
     truncated: boolean;
     totals: Array<{ currency: string; out: number; in: number; count: number }>;
     accounts: Array<{ id: number; name: string; currency: string }>;
@@ -79,7 +87,13 @@ type Props = {
     addTransaction: AddTransactionOptions;
 };
 
-const RELOAD = ['transactions', 'totals', 'tags', 'truncated'];
+const RELOAD = [
+    'transactions',
+    'totals',
+    'tags',
+    'truncated',
+    'transferSuggestions',
+];
 
 const NO_FILTERS: Filters = {
     type: 'all',
@@ -553,6 +567,11 @@ export default function ActivityIndex(props: Props) {
                 </div>
             ) : null}
 
+            <TransfersToConfirm
+                pairs={props.transferSuggestions ?? []}
+                reload={RELOAD}
+            />
+
             {transactions.length === 0 ? (
                 <div className="rounded-card border border-border bg-card px-6 py-10">
                     <p className="text-lg text-foreground">
@@ -582,6 +601,7 @@ export default function ActivityIndex(props: Props) {
                                 tags={tags}
                                 colors={categoryColors}
                                 reload={RELOAD}
+                                transferAccounts={props.transferAccounts}
                                 onClose={() => setOpenId(null)}
                             />
                         )}

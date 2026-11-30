@@ -8,6 +8,7 @@ use App\Models\BankStatementImport;
 use App\Models\BankTransaction;
 use App\Models\User;
 use App\Services\Tags\TagRules;
+use App\Services\Transfers\TransferMatcher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -18,6 +19,7 @@ class StatementImporter
     public function __construct(
         private readonly ResolveBankTransactionCategory $resolveCategory,
         private readonly TagRules $tagRules,
+        private readonly TransferMatcher $transfers,
     ) {}
 
     /**
@@ -142,6 +144,7 @@ class StatementImporter
             }
 
             $this->tagRules->applyToNew($user);
+            $this->transfers->match($user);
 
             $this->updateBalance($account, $plan, $statement, $balanceOverride);
 

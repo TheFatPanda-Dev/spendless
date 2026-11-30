@@ -82,7 +82,7 @@ class ActivityController extends Controller
             ->values();
 
         $transactions = $query
-            ->with('tags:id')
+            ->with(['tags:id', 'transferPartner'])
             ->latest('date')
             ->latest('id')
             ->limit(self::LIMIT)
@@ -100,6 +100,8 @@ class ActivityController extends Controller
                 'q' => $search,
             ],
             'transactions' => $transactions,
+            'transferSuggestions' => $presenter->transferSuggestions(),
+            'transferAccounts' => collect($presenter->accountNames())->map(fn (string $name, int $id): array => ['id' => $id, 'name' => $name])->values(),
             'truncated' => $totals->sum('count') > self::LIMIT,
             'totals' => $totals,
             'accounts' => $accounts->map(fn (BankAccount $account): array => [

@@ -15,6 +15,7 @@ use App\Http\Controllers\StatementImportController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TagController;
 use App\Http\Controllers\TagRuleController;
+use App\Http\Controllers\TransferController;
 use App\Http\Controllers\WalletBankConnectionController;
 use App\Http\Controllers\WalletController;
 use App\Http\Controllers\WalletSyncStatusController;
@@ -54,6 +55,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('accounts.transactions.manual.store');
     Route::patch('accounts/{bankAccount}/transactions/{bankTransaction}', [BankAccountController::class, 'update'])
         ->name('accounts.transactions.update');
+    Route::post('transfers/{transferMatch}/confirm', [TransferController::class, 'confirm'])
+        ->name('transfers.confirm');
+    Route::post('transfers/{transferMatch}/dismiss', [TransferController::class, 'dismiss'])
+        ->name('transfers.dismiss');
+    Route::delete('transactions/{bankTransaction}/transfer', [TransferController::class, 'unlink'])
+        ->name('transfers.unlink');
 
     Route::get('activity', ActivityController::class)->name('activity.index');
     Route::get('budgets', [BudgetController::class, 'index'])->name('budgets.index');

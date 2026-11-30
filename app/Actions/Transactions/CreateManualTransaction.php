@@ -6,12 +6,16 @@ use App\Models\BankAccount;
 use App\Models\BankTransaction;
 use App\Models\Category;
 use App\Services\Tags\TagRules;
+use App\Services\Transfers\TransferMatcher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CreateManualTransaction
 {
-    public function __construct(private readonly TagRules $tagRules) {}
+    public function __construct(
+        private readonly TagRules $tagRules,
+        private readonly TransferMatcher $transfers,
+    ) {}
 
     /**
      * @param  array{category: Category, amount: float, date: string, merchant_name: string|null, transaction_name: string|null, direction?: 'in'|'out'|null}  $attributes
@@ -73,6 +77,7 @@ class CreateManualTransaction
 
                 if ($connection->user !== null) {
                     $this->tagRules->applyToNew($connection->user);
+                    $this->transfers->match($connection->user);
                 }
             }
 
