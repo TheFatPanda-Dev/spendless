@@ -35,7 +35,8 @@ class BankAccountController extends Controller
             'connection',
             'transactions' => fn ($query) => $query
                 ->with(['tags' => fn ($tags) => $tags->select('tags.id')])
-                ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
+                ->whereDate('date', '>=', $startDate->toDateString())
+                ->whereDate('date', '<=', $endDate->toDateString())
                 ->latest('date')
                 ->latest('id')
                 ->limit(300),
