@@ -56,6 +56,7 @@ class MonthlySpending
      *     income: float,
      *     transactions: int,
      *     by_category: list<array{id: int|null, name: string, icon: string, amount: float}>,
+     *     uncategorised: float,
      * }
      */
     public function summarize(User $user, CarbonImmutable $from, CarbonImmutable $to): array
@@ -64,6 +65,9 @@ class MonthlySpending
         $categories = $user->categories()->get(['id', 'parent_id', 'name', 'type', 'icon', 'color'])->keyBy('id');
         $spentByCategory = [];
         $spent = 0.0;
+        // Spending nothing more specific was found for: no category, or the catch-all "Other" itself.
+        $uncategorised = 0.0;
+        $fallbackId = self::fallbackCategoryId($categories);
         $income = 0.0;
         $count = 0;
 
@@ -110,6 +114,10 @@ class MonthlySpending
             ];
             $spentByCategory[$key]['amount'] += -$amount;
             $spent += -$amount;
+
+            if (! $category instanceof Category || $category->id === $fallbackId) {
+                $uncategorised += -$amount;
+            }
         }
 
         $byCategory = collect($spentByCategory)
@@ -124,7 +132,22 @@ class MonthlySpending
             'income' => round($income, 2),
             'transactions' => $count,
             'by_category' => $byCategory,
+            'uncategorised' => round($uncategorised, 2),
         ];
+    }
+
+    /**
+     * The main expense category unknown spending falls back to ("Other"), if the user still has it.
+     *
+     * @param  Collection<int, Category>  $categories
+     */
+    public static function fallbackCategoryId(Collection $categories): ?int
+    {
+        $fallback = $categories->first(fn (Category $category): bool => $category->parent_id === null
+            && $category->type === 'expense'
+            && $category->name === ResolveBankTransactionCategory::FALLBACK_EXPENSE_CATEGORY);
+
+        return $fallback?->id;
     }
 
     /**

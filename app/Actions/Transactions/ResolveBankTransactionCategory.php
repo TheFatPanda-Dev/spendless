@@ -10,8 +10,10 @@ use Illuminate\Support\Collection;
 
 class ResolveBankTransactionCategory
 {
+    public const FALLBACK_EXPENSE_CATEGORY = 'Other';
+
     private const FALLBACK_CATEGORY_NAMES = [
-        'expense' => 'Other',
+        'expense' => self::FALLBACK_EXPENSE_CATEGORY,
         'income' => 'Other Income',
     ];
 
