@@ -5,6 +5,11 @@ import { CategoryOptionList } from '@/components/category-picker';
 import type { PickerCategory, PickerGroup } from '@/components/category-picker';
 import type { TagColorOption, TagOption } from '@/components/tag-chip';
 import { TransactionTagPicker } from '@/components/transaction-tag-picker';
+import { SideSummary, useTransferActions } from '@/components/transfer-link';
+import type {
+    TransferAccountOption,
+    TransferFields,
+} from '@/components/transfer-link';
 import { Button } from '@/components/ui/button';
 
 export type EditableTransaction = {
@@ -16,7 +21,7 @@ export type EditableTransaction = {
     category_type: 'expense' | 'income' | 'transfer';
     amount: number;
     tag_ids: number[];
-};
+} & TransferFields;
 
 const fieldClasses =
     'h-11 w-full rounded-lg border border-control/70 bg-card px-3.5 text-[15px] text-foreground placeholder:text-muted-foreground';
@@ -88,6 +93,7 @@ export function TransactionEditor({
     reload,
     onClose,
     from = 'activity',
+    transferAccounts = [],
 }: {
     transaction: EditableTransaction;
     categories: {
@@ -100,6 +106,8 @@ export function TransactionEditor({
     reload: string[];
     onClose: () => void;
     from?: 'activity' | 'account';
+    /** The user's accounts, for naming the other side of a transfer. */
+    transferAccounts?: TransferAccountOption[];
 }) {
     const [categoryId, setCategoryId] = useState<number | null>(
         transaction.category_id,
@@ -107,7 +115,26 @@ export function TransactionEditor({
     const [merchant, setMerchant] = useState(transaction.merchant_name ?? '');
     const [name, setName] = useState(transaction.name ?? '');
     const [tagIds, setTagIds] = useState<number[]>(transaction.tag_ids);
+    const initialTransferAccount = transaction.transfer_account_id ?? null;
+    const [transferAccountId, setTransferAccountId] = useState<number | null>(
+        initialTransferAccount,
+    );
     const [saving, setSaving] = useState(false);
+    const transferActions = useTransferActions(reload);
+    const isTransfer = useMemo(
+        () =>
+            categoryId !== null &&
+            (categories.transfer ?? []).some(
+                (option) => option.id === categoryId,
+            ),
+        [categories, categoryId],
+    );
+    const otherAccounts = transferAccounts.filter(
+        (account) => account.id !== transaction.account_id,
+    );
+    const incoming = transaction.amount > 0;
+    const transferChanged =
+        isTransfer && transferAccountId !== initialTransferAccount;
     const colorMap = useMemo(
         () => new Map(colors.map((color) => [color.value, color])),
         [colors],
@@ -117,7 +144,8 @@ export function TransactionEditor({
         categoryId !== transaction.category_id ||
         merchant.trim() !== (transaction.merchant_name ?? '') ||
         name.trim() !== (transaction.name ?? '') ||
-        !sameIds(tagIds, transaction.tag_ids);
+        !sameIds(tagIds, transaction.tag_ids) ||
+        transferChanged;
 
     const save = (): void => {
         const payload: Record<string, string | number | number[] | null> = {};
@@ -136,6 +164,10 @@ export function TransactionEditor({
 
         if (!sameIds(tagIds, transaction.tag_ids)) {
             payload.tag_ids = tagIds;
+        }
+
+        if (transferChanged) {
+            payload.transfer_account_id = transferAccountId;
         }
 
         router.patch(
@@ -164,6 +196,106 @@ export function TransactionEditor({
                     onSelect={(option) => setCategoryId(option.id)}
                     incoming={transaction.amount > 0}
                 />
+                {isTransfer && otherAccounts.length > 0 ? (
+                    <div className="mt-2 grid gap-2">
+                        <label className="grid gap-2">
+                            <span className="text-[15px] text-muted-foreground">
+                                {incoming ? 'From account' : 'To account'}
+                            </span>
+                            <select
+                                value={transferAccountId ?? ''}
+                                onChange={(event) =>
+                                    setTransferAccountId(
+                                        event.target.value === ''
+                                            ? null
+                                            : Number(event.target.value),
+                                    )
+                                }
+                                className={fieldClasses}
+                                disabled={saving}
+                            >
+                                <option value="">Not chosen</option>
+                                {otherAccounts.map((account) => (
+                                    <option key={account.id} value={account.id}>
+                                        {account.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        {transaction.transfer_partner && !transferChanged ? (
+                            <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5">
+                                <span className="grid min-w-0 gap-0.5">
+                                    <span className="text-sm text-muted-foreground">
+                                        Linked with
+                                    </span>
+                                    <SideSummary
+                                        side={transaction.transfer_partner}
+                                    />
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="h-10 rounded-lg px-3 text-[15px]"
+                                    disabled={transferActions.busy || saving}
+                                    onClick={() =>
+                                        transferActions.unlink(transaction.id)
+                                    }
+                                >
+                                    Unlink
+                                </Button>
+                            </div>
+                        ) : null}
+                    </div>
+                ) : null}
+                {(transaction.transfer_suggestions ?? []).length > 0 &&
+                !transaction.transfer_partner ? (
+                    <div className="mt-2 grid gap-2 rounded-lg border border-border bg-card p-3.5">
+                        <span className="text-[15px] text-foreground">
+                            Is this a transfer between your accounts?
+                        </span>
+                        {(transaction.transfer_suggestions ?? []).map(
+                            (suggestion) => (
+                                <div
+                                    key={suggestion.match_id}
+                                    className="flex flex-wrap items-center justify-between gap-2"
+                                >
+                                    <SideSummary side={suggestion} />
+                                    <span className="flex gap-1">
+                                        <Button
+                                            type="button"
+                                            className="h-10 rounded-lg px-4 text-[15px]"
+                                            disabled={
+                                                transferActions.busy || saving
+                                            }
+                                            onClick={() =>
+                                                transferActions.confirm(
+                                                    suggestion.match_id,
+                                                )
+                                            }
+                                        >
+                                            Link
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            className="h-10 rounded-lg px-3 text-[15px]"
+                                            disabled={
+                                                transferActions.busy || saving
+                                            }
+                                            onClick={() =>
+                                                transferActions.dismiss(
+                                                    suggestion.match_id,
+                                                )
+                                            }
+                                        >
+                                            Not a transfer
+                                        </Button>
+                                    </span>
+                                </div>
+                            ),
+                        )}
+                    </div>
+                ) : null}
             </div>
             <div className="grid content-start gap-4">
                 <label className="grid gap-2">

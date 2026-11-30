@@ -9,6 +9,7 @@ use App\Models\BankSyncRun;
 use App\Models\BankTransaction;
 use App\Models\InvestmentActivity;
 use App\Services\Tags\TagRules;
+use App\Services\Transfers\TransferMatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class IbkrSync
         private readonly FlexClient $client,
         private readonly ResolveBankTransactionCategory $resolveCategory,
         private readonly TagRules $tagRules,
+        private readonly TransferMatcher $transfers,
     ) {}
 
     public static function nextRun(): CarbonImmutable
@@ -65,6 +67,7 @@ class IbkrSync
 
             if ($connection->user !== null) {
                 $this->tagRules->applyToNew($connection->user);
+                $this->transfers->match($connection->user);
             }
 
             $connection->forceFill([

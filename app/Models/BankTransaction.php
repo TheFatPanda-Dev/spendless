@@ -16,6 +16,8 @@ class BankTransaction extends Model
         'bank_account_id',
         'category_id',
         'category_manually_set',
+        'transfer_account_id',
+        'transfer_partner_id',
         'external_uid',
         'merchant_name',
         'payee',
@@ -51,6 +53,22 @@ class BankTransaction extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(BankAccount::class, 'bank_account_id');
+    }
+
+    /**
+     * The other of the user's own accounts this transfer came from or went to.
+     */
+    public function transferAccount(): BelongsTo
+    {
+        return $this->belongsTo(BankAccount::class, 'transfer_account_id');
+    }
+
+    /**
+     * The same transfer as recorded on the other account; it points back here.
+     */
+    public function transferPartner(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'transfer_partner_id');
     }
 
     public function assignedCategory(): BelongsTo

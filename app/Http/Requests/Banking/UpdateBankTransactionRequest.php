@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Banking;
 
+use App\Services\Reports\MonthlySpending;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -43,6 +44,13 @@ class UpdateBankTransactionRequest extends FormRequest
                 'integer',
                 Rule::exists('categories', 'id')->where(fn ($query) => $query
                     ->where('user_id', $this->user()?->id)),
+            ],
+            // The other of the user's own accounts in a transfer; null clears it.
+            'transfer_account_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::in(MonthlySpending::accountIds($this->user())),
             ],
             'name' => [
                 'sometimes',

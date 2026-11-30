@@ -8,6 +8,7 @@ use App\Models\BankConnection;
 use App\Models\BankSyncRun;
 use App\Models\BankTransaction;
 use App\Services\Tags\TagRules;
+use App\Services\Transfers\TransferMatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -28,6 +29,7 @@ class EnableBankingSync
         private readonly EnableBankingClient $client,
         private readonly ResolveBankTransactionCategory $resolveCategory,
         private readonly TagRules $tagRules,
+        private readonly TransferMatcher $transfers,
     ) {}
 
     /**
@@ -63,6 +65,7 @@ class EnableBankingSync
 
             if ($connection->user !== null) {
                 $this->tagRules->applyToNew($connection->user);
+                $this->transfers->match($connection->user);
             }
 
             $connection->forceFill([

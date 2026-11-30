@@ -3,6 +3,8 @@ import type { ReactNode, Ref } from 'react';
 import { IconTile, useLocale } from '@/components/kit';
 import { TagChip } from '@/components/tag-chip';
 import type { TagColorOption, TagOption } from '@/components/tag-chip';
+import { transferLabel } from '@/components/transfer-link';
+import type { TransferFields } from '@/components/transfer-link';
 import { amountTone, dateTextLocale, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -21,7 +23,7 @@ export type LedgerTransaction = {
     date: string | null;
     pending: boolean;
     tag_ids: number[];
-};
+} & TransferFields;
 
 /** Icon, merchant, category, description, amount: shared by day headers and rows. */
 const COLUMNS =
@@ -153,8 +155,24 @@ export function TransactionLedger<T extends LedgerTransaction>({
                             const paidBack =
                                 transaction.amount > 0 &&
                                 transaction.category_type === 'expense';
+                            // "Between My Accounts · to Nationwide", or a question when unsure.
+                            const transferNote =
+                                transaction.category_type === 'transfer'
+                                    ? transferLabel(
+                                          transaction.amount,
+                                          transaction.transfer_partner
+                                              ?.account ??
+                                              transaction.transfer_account,
+                                      )
+                                    : null;
+                            const possibleTransfer =
+                                !transaction.transfer_partner &&
+                                (transaction.transfer_suggestions ?? [])
+                                    .length > 0;
                             const phoneMeta = [
                                 paidBack ? `${category} · paid back` : category,
+                                transferNote,
+                                possibleTransfer ? 'transfer?' : null,
                                 description,
                                 transaction.pending ? 'pending' : null,
                             ]
@@ -220,6 +238,14 @@ export function TransactionLedger<T extends LedgerTransaction>({
                                         <span className="hidden truncate text-base text-muted-foreground tablet:block">
                                             {category}
                                             {paidBack ? ' · paid back' : ''}
+                                            {transferNote
+                                                ? ` · ${transferNote}`
+                                                : ''}
+                                            {possibleTransfer ? (
+                                                <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
+                                                    Transfer?
+                                                </span>
+                                            ) : null}
                                             {transaction.pending
                                                 ? ' · pending'
                                                 : ''}

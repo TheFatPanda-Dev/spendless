@@ -7,7 +7,9 @@ use App\Models\BankAccount;
 use App\Models\BankConnection;
 use App\Models\BankTransaction;
 use App\Models\Category;
+use App\Models\TransferMatch;
 use App\Models\User;
+use App\Services\Reports\MonthlySpending;
 use App\Support\Categories\CategoryOptions;
 use Illuminate\Support\Collection;
 
@@ -19,6 +21,12 @@ class TransactionPresenter
 {
     /** @var Collection<int|string, Category>|null */
     private ?Collection $categories = null;
+
+    /** @var array<int, string>|null */
+    private ?array $accountNames = null;
+
+    /** @var array<int, list<array<string, mixed>>>|null */
+    private ?array $suggestions = null;
 
     public function __construct(
         private readonly User $user,
@@ -64,6 +72,99 @@ class TransactionPresenter
             'date' => $transaction->date?->toDateString(),
             'pending' => (bool) $transaction->pending,
             'tag_ids' => $transaction->relationLoaded('tags') ? $transaction->tags->modelKeys() : [],
+            'transfer_account_id' => $transaction->transfer_account_id,
+            'transfer_account' => $transaction->transfer_account_id !== null ? ($this->accountNames()[$transaction->transfer_account_id] ?? null) : null,
+            'transfer_partner' => $this->partner($transaction),
+            'transfer_suggestions' => $this->suggestions()[$transaction->id] ?? [],
+        ];
+    }
+
+    /**
+     * Every account of the user's, by id, for naming the other side of a transfer.
+     *
+     * @return array<int, string>
+     */
+    public function accountNames(): array
+    {
+        return $this->accountNames ??= BankAccount::query()
+            ->whereIn('id', MonthlySpending::accountIds($this->user))
+            ->get(['id', 'name', 'display_name'])
+            ->mapWithKeys(fn (BankAccount $account): array => [$account->id => (string) ($account->display_name ?: $account->name ?: 'Account')])
+            ->all();
+    }
+
+    /**
+     * Pairs that may be a transfer between the user's accounts, waiting for Link or
+     * "Not a transfer", newest first.
+     *
+     * @return list<array{id: int, outgoing: array<string, mixed>, incoming: array<string, mixed>}>
+     */
+    public function transferSuggestions(): array
+    {
+        return TransferMatch::query()
+            ->where('user_id', $this->user->id)
+            ->where('status', TransferMatch::STATUS_SUGGESTED)
+            ->with(['outgoing', 'incoming'])
+            ->latest('id')
+            ->limit(100)
+            ->get()
+            ->filter(fn (TransferMatch $match): bool => $match->outgoing !== null && $match->incoming !== null)
+            ->sortByDesc(fn (TransferMatch $match): string => $match->outgoing->date?->toDateString() ?? '')
+            ->map(fn (TransferMatch $match): array => [
+                'id' => $match->id,
+                'outgoing' => $this->side($match->outgoing),
+                'incoming' => $this->side($match->incoming),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function partner(BankTransaction $transaction): ?array
+    {
+        if ($transaction->transfer_partner_id === null) {
+            return null;
+        }
+
+        $partner = $transaction->transferPartner;
+
+        return $partner instanceof BankTransaction ? $this->side($partner) : null;
+    }
+
+    /**
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private function suggestions(): array
+    {
+        if ($this->suggestions !== null) {
+            return $this->suggestions;
+        }
+
+        $this->suggestions = [];
+
+        foreach ($this->transferSuggestions() as $pair) {
+            $this->suggestions[$pair['outgoing']['id']][] = ['match_id' => $pair['id'], ...$pair['incoming']];
+            $this->suggestions[$pair['incoming']['id']][] = ['match_id' => $pair['id'], ...$pair['outgoing']];
+        }
+
+        return $this->suggestions;
+    }
+
+    /**
+     * @return array{id: int, account_id: int, account: string|null, name: string|null, amount: float, currency: string, date: string|null}
+     */
+    private function side(BankTransaction $transaction): array
+    {
+        return [
+            'id' => $transaction->id,
+            'account_id' => $transaction->bank_account_id,
+            'account' => $this->accountNames()[$transaction->bank_account_id] ?? null,
+            'name' => $transaction->merchant_name ?: $transaction->name,
+            'amount' => (float) $transaction->amount,
+            'currency' => strtoupper((string) ($transaction->currency ?: 'EUR')),
+            'date' => $transaction->date?->toDateString(),
         ];
     }
 

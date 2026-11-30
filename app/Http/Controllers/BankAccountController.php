@@ -10,6 +10,7 @@ use App\Models\BankAccount;
 use App\Models\BankConnection;
 use App\Models\BankTransaction;
 use App\Models\Category;
+use App\Services\Transfers\TransferMatcher;
 use App\Support\Categories\CategoryOptions;
 use App\Support\Transactions\TransactionPresenter;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +35,7 @@ class BankAccountController extends Controller
         $bankAccount->load([
             'connection',
             'transactions' => fn ($query) => $query
-                ->with(['tags' => fn ($tags) => $tags->select('tags.id')])
+                ->with(['tags' => fn ($tags) => $tags->select('tags.id'), 'transferPartner'])
                 ->whereDate('date', '>=', $startDate->toDateString())
                 ->whereDate('date', '<=', $endDate->toDateString())
                 ->latest('date')
@@ -74,6 +75,7 @@ class BankAccountController extends Controller
             'categoryColors' => CategoryOptions::colors(),
             'tags' => $user->tags()->orderBy('name')->get(['id', 'name', 'color']),
             'transactions' => $transactions,
+            'transferAccounts' => collect($presenter->accountNames())->map(fn (string $name, int $id): array => ['id' => $id, 'name' => $name])->values(),
             'addTransaction' => [
                 'accounts' => $bankAccount->connection?->isManual()
                     ? [['id' => $bankAccount->id, 'name' => (string) ($bankAccount->display_name ?: $bankAccount->name), 'currency' => strtoupper((string) ($bankAccount->currency ?: 'EUR'))]]
@@ -87,6 +89,7 @@ class BankAccountController extends Controller
         UpdateBankTransactionRequest $request,
         BankAccount $bankAccount,
         BankTransaction $bankTransaction,
+        TransferMatcher $transfers,
     ): RedirectResponse {
         $this->ensureAccountIsAccessible($request, $bankAccount);
 
@@ -123,16 +126,55 @@ class BankAccountController extends Controller
             $bankTransaction->tags()->sync($request->validated('tag_ids') ?? []);
         }
 
+        $message = $this->updateTransfer($request, $bankTransaction, $transfers) ?? 'Transaction updated.';
+
         // Edited from Overview or Activity: stay there.
         if ($this->cameFromElsewhere($request)) {
-            return back()->with('success', 'Transaction updated.');
+            return back()->with('success', $message);
         }
 
         return to_route('accounts.show', [
             'bankAccount' => $bankAccount,
             'start_date' => (string) $request->query('start_date', now()->startOfMonth()->toDateString()),
             'end_date' => (string) $request->query('end_date', now()->endOfMonth()->toDateString()),
-        ])->with('success', 'Transaction updated.');
+        ])->with('success', $message);
+    }
+
+    /**
+     * A transfer names the other account; it is linked to the matching transaction there.
+     * Moving a linked transfer to a category that is not a transfer unlinks it.
+     */
+    private function updateTransfer(UpdateBankTransactionRequest $request, BankTransaction $transaction, TransferMatcher $transfers): ?string
+    {
+        $user = $request->user();
+        $transaction->refresh();
+        $isTransfer = $transaction->category_id !== null
+            && Category::query()->whereKey($transaction->category_id)->where('type', 'transfer')->exists();
+
+        if (! $isTransfer) {
+            if ($transaction->transfer_partner_id !== null || $transaction->transfer_account_id !== null) {
+                $transfers->chooseAccount($user, $transaction, null);
+            }
+
+            return null;
+        }
+
+        if ($request->exists('transfer_account_id')) {
+            $accountId = $request->validated('transfer_account_id');
+            $accountId = $accountId === null || (int) $accountId === $transaction->bank_account_id ? null : (int) $accountId;
+
+            return match ($transfers->chooseAccount($user, $transaction, $accountId)) {
+                'linked' => 'Transfer linked with the other account.',
+                'suggested' => 'Transfer saved. Pick the matching transaction to link it.',
+                default => null,
+            };
+        }
+
+        if ($request->exists('category_id')) {
+            $transfers->match($user);
+        }
+
+        return null;
     }
 
     public function storeManualTransaction(
