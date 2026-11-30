@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AppSetting;
 use App\Models\BankConnection;
 use App\Notifications\BankAccessExpiringNotification;
 use Illuminate\Console\Command;
@@ -15,6 +16,12 @@ class SendBankAccessReminders extends Command
 
     public function handle(): int
     {
+        if (! AppSetting::emailEnabled(AppSetting::EMAIL_BANK_ACCESS_REMINDERS)) {
+            $this->info('Bank access reminders are switched off in the admin panel.');
+
+            return self::SUCCESS;
+        }
+
         $sent = 0;
 
         BankConnection::query()

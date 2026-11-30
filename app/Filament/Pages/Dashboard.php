@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Widgets\AdminStats;
+use App\Filament\Widgets\EmailNotificationsTable;
 use App\Filament\Widgets\SetupChecksTable;
 use App\Models\AppSetting;
 use Filament\Actions\Action;
@@ -21,6 +22,7 @@ class Dashboard extends BaseDashboard
         return [
             AdminStats::class,
             SetupChecksTable::class,
+            EmailNotificationsTable::class,
         ];
     }
 

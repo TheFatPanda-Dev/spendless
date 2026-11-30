@@ -11,16 +11,15 @@ import { formatDay, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Subscription = {
-    key: string;
+    id: number;
     name: string;
+    detail: string | null;
     icon: string;
     color?: string | null;
     category: string;
     amount: number;
     currency: string;
-    payments: number;
-    first_paid_on: string;
-    last_paid_on: string;
+    paid_on: string;
     starts_on: string;
     ends_on: string | null;
     ongoing: boolean;
@@ -43,12 +42,11 @@ function DatesForm({
     onDone: () => void;
 }) {
     const form = useForm({
-        key: subscription.key,
         starts_on: subscription.starts_on,
         ends_on: subscription.ends_on ?? '',
         ongoing: subscription.ongoing,
     });
-    const id = `subscription-${subscription.key.replace(/\s+/g, '-')}`;
+    const id = `subscription-${subscription.id}`;
 
     const submit = (event: FormEvent): void => {
         event.preventDefault();
@@ -56,7 +54,7 @@ function DatesForm({
             ...data,
             ends_on: data.ongoing || data.ends_on === '' ? null : data.ends_on,
         }));
-        form.put('/subscriptions', {
+        form.put(`/subscriptions/${subscription.id}`, {
             preserveScroll: true,
             onSuccess: () => onDone(),
         });
@@ -154,6 +152,11 @@ function SubscriptionRow({ subscription }: { subscription: Subscription }) {
                     >
                         {subscription.name}
                     </p>
+                    {subscription.detail ? (
+                        <p className="truncate text-sm text-foreground/80">
+                            {subscription.detail}
+                        </p>
+                    ) : null}
                     <p className="mt-0.5 text-sm text-muted-foreground">
                         Started {formatDay(subscription.starts_on, locale)}
                         {' · '}
@@ -179,10 +182,7 @@ function SubscriptionRow({ subscription }: { subscription: Subscription }) {
                         )}
                     </p>
                     <p className="mt-0.5 text-sm text-muted-foreground">
-                        {subscription.payments === 1
-                            ? 'Paid once'
-                            : `Paid ${subscription.payments} times`}
-                        , last on {formatDay(subscription.last_paid_on, locale)}
+                        Paid {formatDay(subscription.paid_on, locale)}
                     </p>
                 </div>
                 <span className="shrink-0 text-base font-medium text-foreground amount">
@@ -233,7 +233,7 @@ export default function SubscriptionsIndex({
 
             <PageHeader
                 title="Subscriptions"
-                description={`Expenses filed under ${categoryName}, one entry per payee. Each starts on its first payment; add the date it ends, or mark it ongoing.`}
+                description={`Expenses filed under ${categoryName}, each payment its own entry. Each starts on the day it was paid; add the date it ends, or mark it ongoing.`}
             />
 
             <div className="space-y-5 desk:space-y-6">
@@ -264,7 +264,7 @@ export default function SubscriptionsIndex({
                         <ul className="divide-y divide-border">
                             {active.map((subscription) => (
                                 <SubscriptionRow
-                                    key={subscription.key}
+                                    key={subscription.id}
                                     subscription={subscription}
                                 />
                             ))}
@@ -277,7 +277,7 @@ export default function SubscriptionsIndex({
                         <ul className="divide-y divide-border">
                             {ended.map((subscription) => (
                                 <SubscriptionRow
-                                    key={subscription.key}
+                                    key={subscription.id}
                                     subscription={subscription}
                                 />
                             ))}
