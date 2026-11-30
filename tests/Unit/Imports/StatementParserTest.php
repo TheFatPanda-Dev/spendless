@@ -78,9 +78,32 @@ CSV, 'csv'));
         $this->assertTrue($byPayee['Pret A Manger']->pending);
         $this->assertTrue($byPayee['Cancelled order']->cancelled);
         $current = $statement->forPart('GBP');
-        $this->assertSame(937.35, $current->closingBalance, 'Latest completed running balance of the current account');
+        $this->assertSame(932.85, $current->closingBalance, 'Latest completed running balance, less the pending Pret payment');
         $this->assertSame('2026-10-02', $current->balanceDate);
         $this->assertSame(10.0, $statement->forPart('GBP-savings')->closingBalance);
+    }
+
+    public function test_revolut_balance_follows_completion_order(): void
+    {
+        $statement = StatementParser::parse($this->file(<<<'CSV'
+Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance
+CARD_PAYMENT,Current,2026-10-01 09:00:00,2026-10-03 08:00:00,Hotel,-24.77,0.00,EUR,COMPLETED,34.73
+CARD_PAYMENT,Current,2026-10-02 12:00:00,2026-10-02 12:00:05,Cafe,-5.50,0.00,EUR,COMPLETED,59.50
+CSV, 'csv'));
+
+        $this->assertSame(34.73, $statement->closingBalance, 'The payment that completed last holds the current balance');
+    }
+
+    public function test_revolut_balance_takes_off_pending_payments_like_the_app(): void
+    {
+        $statement = StatementParser::parse($this->file(<<<'CSV'
+Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance
+CARD_PAYMENT,Current,2026-10-01 09:00:00,2026-10-01 09:00:05,Cafe,-5.50,0.00,EUR,COMPLETED,59.50
+CARD_PAYMENT,Current,2026-10-02 12:00:00,,Hotel,-24.77,0.00,EUR,PENDING,
+CARD_PAYMENT,Current,2026-10-02 13:00:00,,Cancelled,-9.00,0.00,EUR,REVERTED,
+CSV, 'csv'));
+
+        $this->assertSame(34.73, $statement->closingBalance);
     }
 
     public function test_barclays_csv(): void

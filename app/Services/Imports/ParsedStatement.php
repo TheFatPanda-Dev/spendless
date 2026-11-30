@@ -142,6 +142,22 @@ final class ParsedStatement
         return $this->mainProduct;
     }
 
+    /**
+     * Revolut's running balance leaves out payments still pending, while the balance its
+     * app shows has already taken them off. Other banks' files count them already.
+     */
+    private function pendingTotal(): float
+    {
+        if ($this->format !== 'revolut') {
+            return 0.0;
+        }
+
+        return array_sum(array_map(
+            fn (ParsedTransaction $transaction): float => $transaction->pending && ! $transaction->cancelled ? $transaction->amount : 0.0,
+            $this->transactions,
+        ));
+    }
+
     public function withBalanceFromRunningTotals(): self
     {
         if ($this->closingBalance !== null) {
@@ -177,7 +193,7 @@ final class ParsedStatement
             transactions: $this->transactions,
             accountHint: $this->accountHint,
             currency: $this->currency,
-            closingBalance: $latest->balanceAfter,
+            closingBalance: round($latest->balanceAfter + $this->pendingTotal(), 2),
             availableBalance: $this->availableBalance,
             balanceDate: $latest->date,
             warnings: $this->warnings,

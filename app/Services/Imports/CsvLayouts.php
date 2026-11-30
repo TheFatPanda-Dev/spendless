@@ -248,7 +248,9 @@ final class CsvLayouts
             pending: $state === 'PENDING',
             cancelled: in_array($state, self::REVOLUT_CANCELLED, true),
             currency: strtoupper(trim($row['currency'] ?? '')) ?: null,
-            sortKey: $started['datetime'],
+            // Revolut's Balance column runs in the order payments complete, so a card
+            // payment that settles days later carries the newer balance.
+            sortKey: ImportValueParser::date($row['completed date'] ?? '')['datetime'] ?? $started['datetime'],
             // Revolut has no reference; the start time + description survive the
             // pending -> completed change even when an FX amount settles differently.
             fingerprint: implode('|', ['revolut', $started['datetime'], $description, $row['type'] ?? '', $row['product'] ?? '']),

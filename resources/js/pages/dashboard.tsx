@@ -23,6 +23,7 @@ import {
     StackedBar,
     useLocale,
 } from '@/components/kit';
+import { PendingBadge } from '@/components/transaction-ledger';
 import { Button } from '@/components/ui/button';
 import { useBankAccountLinkedRefresh } from '@/hooks/use-bank-account-linked-refresh';
 import { useSyncAllConnections } from '@/hooks/use-sync-all-connections';
@@ -440,16 +441,18 @@ function RecentActivity({
                                                 income={income}
                                             />
                                             <span className="min-w-0">
-                                                <span className="block truncate text-base font-medium text-foreground">
-                                                    {payee(transaction)}
+                                                <span className="flex min-w-0 items-center gap-2">
+                                                    <span className="truncate text-base font-medium text-foreground">
+                                                        {payee(transaction)}
+                                                    </span>
+                                                    {transaction.pending ? (
+                                                        <PendingBadge />
+                                                    ) : null}
                                                 </span>
                                                 <span className="block truncate text-sm text-muted-foreground tablet:hidden">
                                                     {leaf(transaction.category)}
                                                     {paidBack
                                                         ? ' · paid back'
-                                                        : ''}
-                                                    {transaction.pending
-                                                        ? ' · pending'
                                                         : ''}
                                                 </span>
                                             </span>
@@ -457,9 +460,6 @@ function RecentActivity({
                                         <span className="hidden truncate text-base text-muted-foreground tablet:block">
                                             {leaf(transaction.category)}
                                             {paidBack ? ' · paid back' : ''}
-                                            {transaction.pending
-                                                ? ' · pending'
-                                                : ''}
                                         </span>
                                         <span className="hidden text-base text-muted-foreground tablet:block">
                                             {transaction.date
