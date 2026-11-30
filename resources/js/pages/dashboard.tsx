@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.js';
+import FileUp from 'lucide-react/dist/esm/icons/file-up.js';
 import Loader2 from 'lucide-react/dist/esm/icons/loader-2.js';
 import Plus from 'lucide-react/dist/esm/icons/plus.js';
 import RefreshCw from 'lucide-react/dist/esm/icons/refresh-cw.js';
@@ -529,6 +530,19 @@ function Wallets({
                         <span className="hidden sm:inline">
                             {isSyncing ? 'Syncing…' : 'Sync all'}
                         </span>
+                    </Button>
+                    <Button
+                        asChild
+                        variant="outline"
+                        className="h-11 rounded-lg border-control/70 px-3.5 text-[15px]"
+                    >
+                        <Link href="/imports/new" prefetch>
+                            <FileUp className="size-4" strokeWidth={1.75} />
+                            <span className="hidden sm:inline">Import</span>
+                            <span className="sr-only sm:hidden">
+                                Import bank statement
+                            </span>
+                        </Link>
                     </Button>
                     <AddNewWalletMenu onConnectBank={connectBank} />
                 </div>
