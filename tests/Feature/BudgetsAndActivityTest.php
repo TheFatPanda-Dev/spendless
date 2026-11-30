@@ -215,6 +215,38 @@ class BudgetsAndActivityTest extends TestCase
         $page(['q' => 'market'])->assertInertia(fn (Assert $page) => $page->has('transactions', 1)->where('transactions.0.account', 'Pocket cash'));
     }
 
+    public function test_uncategorised_spending_has_its_own_row_that_opens_those_transactions(): void
+    {
+        [$user, $account] = $this->owner();
+        $groceries = $this->category($user, 'Groceries');
+        $other = $this->category($user, 'Other');
+        $bankFees = Category::query()->create(['user_id' => $user->id, 'parent_id' => $other->id, 'name' => 'Bank Fees', 'type' => 'expense', 'icon' => 'percent', 'color' => 'slate']);
+        $this->transaction($account, 'Hofer', -300, $groceries);
+        $this->transaction($account, 'Mystery shop', -40, $other);
+        $this->transaction($account, 'Account fee', -5, $bankFees);
+        // No category stored and nothing to guess from: falls back to Other on display.
+        $this->transaction($account, 'XYZ 123', -12);
+
+        $this->actingAs($user)->get(route('dashboard', self::MONTH))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('categories', 3)
+                ->where('categories.0.name', 'Groceries')
+                ->where('categories.1.name', 'Other')
+                ->where('categories.1.amount', 5, 'Only the bank fee is categorised under Other.')
+                ->where('categories.2.name', 'Uncategorised')
+                ->where('categories.2.amount', 52)
+                ->where('categories.2.uncategorised', true));
+
+        $this->actingAs($user)->get(route('activity.index', [...self::MONTH, 'type' => 'expense', 'category' => 0]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.category', 0)
+                ->has('transactions', 2)
+                ->where('transactions.0.amount', -12)
+                ->where('transactions.1.amount', -40)
+                ->where('totals.0.out', -52)
+                ->where('totals.0.count', 2));
+    }
+
     public function test_editing_from_activity_returns_to_activity(): void
     {
         [$user, $account] = $this->owner();

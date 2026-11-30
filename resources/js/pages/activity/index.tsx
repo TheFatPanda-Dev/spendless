@@ -95,6 +95,17 @@ const RELOAD = [
     'transferSuggestions',
 ];
 
+/** category=0 lists spending that still needs a category (none, or the catch-all Other). */
+const UNCATEGORISED_OPTION: CategoryOptionLite = {
+    id: 0,
+    name: 'Uncategorised',
+    path: 'Uncategorised',
+    type: 'expense',
+    icon: 'circle-help',
+    tint: null,
+    depth: 0,
+};
+
 const NO_FILTERS: Filters = {
     type: 'all',
     account: null,
@@ -343,7 +354,7 @@ export default function ActivityIndex(props: Props) {
             {
                 key: 'expense',
                 label: 'Expense',
-                options: categoryOptions.expense,
+                options: [UNCATEGORISED_OPTION, ...categoryOptions.expense],
             },
             { key: 'income', label: 'Income', options: categoryOptions.income },
             {

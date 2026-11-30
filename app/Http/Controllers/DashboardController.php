@@ -77,12 +77,30 @@ class DashboardController extends Controller
             ->map(fn (BankTransaction $transaction): array => $presenter->present($transaction, $accounts->firstWhere('id', $transaction->bank_account_id)))
             ->values();
 
-        $categories = collect($summary['by_category']);
+        // Uncategorised spending gets its own row (it links to the transactions to fix), so it
+        // comes out of the category rows: the no-category row and the catch-all "Other".
+        $uncategorised = (float) $summary['uncategorised'];
+        $fallbackId = MonthlySpending::fallbackCategoryId($user->categories()->get(['id', 'parent_id', 'name', 'type']));
+        $noCategory = (float) (collect($summary['by_category'])->firstWhere('id', null)['amount'] ?? 0.0);
+        $categories = collect($summary['by_category'])
+            ->reject(fn (array $row): bool => $row['id'] === null)
+            ->map(fn (array $row): array => $row['id'] === $fallbackId
+                ? [...$row, 'amount' => round($row['amount'] - ($uncategorised - $noCategory), 2)]
+                : $row)
+            ->filter(fn (array $row): bool => $row['amount'] > 0.004)
+            ->sortByDesc('amount')
+            ->values();
         $shown = $categories->take(self::CATEGORY_ROWS)->values();
         $rest = $categories->slice(self::CATEGORY_ROWS);
 
-        if ($rest->isNotEmpty()) {
-            $shown->push(['id' => null, 'name' => 'Other', 'icon' => 'package', 'color' => null, 'amount' => round((float) $rest->sum('amount'), 2), 'other' => true]);
+        if ($rest->count() === 1) {
+            $shown->push($rest->first());
+        } elseif ($rest->isNotEmpty()) {
+            $shown->push(['id' => null, 'name' => $rest->count().' more categories', 'icon' => 'layers', 'color' => null, 'amount' => round((float) $rest->sum('amount'), 2), 'other' => true]);
+        }
+
+        if (abs($uncategorised) > 0.004) {
+            $shown->push(['id' => null, 'name' => 'Uncategorised', 'icon' => 'circle-help', 'color' => null, 'amount' => round($uncategorised, 2), 'uncategorised' => true]);
         }
 
         $overBudget = collect($budgets['categories'])

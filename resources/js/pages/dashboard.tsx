@@ -54,6 +54,7 @@ type CategorySpend = {
     color?: string | null;
     amount: number;
     other?: boolean;
+    uncategorised?: boolean;
 };
 
 type RecentTransaction = {
@@ -310,7 +311,7 @@ function CategorySpending({
                             color: categoryColor(
                                 category.color,
                                 index,
-                                category.other,
+                                category.other || category.uncategorised,
                             ),
                             label: `${category.name} ${formatMoney(category.amount, currency, locale)}`,
                         }))}
@@ -325,7 +326,8 @@ function CategorySpending({
                                             tint={categoryColor(
                                                 category.color,
                                                 index,
-                                                category.other,
+                                                category.other ||
+                                                    category.uncategorised,
                                             )}
                                             size="sm"
                                         />
@@ -347,12 +349,18 @@ function CategorySpending({
                                 <li
                                     key={`${category.id ?? 'x'}-${category.name}`}
                                 >
-                                    {category.id !== null ? (
+                                    {category.id !== null ||
+                                    category.uncategorised ? (
                                         <Link
                                             href={activityHref(month, {
                                                 type: 'expense',
-                                                category: category.id,
+                                                category: category.id ?? 0,
                                             })}
+                                            title={
+                                                category.uncategorised
+                                                    ? 'Show the transactions that still need a category'
+                                                    : undefined
+                                            }
                                             className="-mx-2 flex min-h-11 items-center justify-between gap-4 rounded-lg px-2 text-base text-foreground hover:bg-muted"
                                         >
                                             {row}
