@@ -10,6 +10,7 @@ use App\Services\Imports\ImportValueParser;
 use App\Services\Imports\ParsedStatement;
 use App\Services\Imports\StatementImporter;
 use App\Services\Imports\StatementParser;
+use App\Support\Banking\InstitutionLogos;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -359,10 +360,10 @@ class StatementImportController extends Controller
             return collect();
         }
 
-        $bank = mb_strtolower(trim((string) ($account?->connection?->institution_name ?? $statement->bank)));
+        $bank = InstitutionLogos::bankKey($account?->connection?->institution_name ?? $statement->bank);
         $candidates = $this->importAccounts($user)
             ->reject(fn (BankAccount $item): bool => $item->id === $account?->id)
-            ->filter(fn (BankAccount $item): bool => $bank !== '' && mb_strtolower(trim((string) $item->connection?->institution_name)) === $bank);
+            ->filter(fn (BankAccount $item): bool => $bank !== null && InstitutionLogos::bankKey($item->connection?->institution_name) === $bank);
 
         return collect($statement->currencies())
             ->reject(fn (string $code): bool => $code === strtoupper($currency))

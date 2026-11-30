@@ -79,6 +79,7 @@ type WalletRow = {
     wallet_id: number | null;
     name: string;
     institution: string | null;
+    bank_key: string | null;
     logo: string | null;
     provider: string | null;
     status: string | null;
@@ -497,6 +498,234 @@ function RecentActivity({
     );
 }
 
+type WalletGroupRow = {
+    key: string;
+    name: string;
+    wallets: WalletRow[];
+};
+
+/**
+ * Accounts at the same bank (Revolut GBP, Revolut EUR, savings…) show as one row.
+ */
+function groupWallets(wallets: WalletRow[]): WalletGroupRow[] {
+    const groups: WalletGroupRow[] = [];
+    const byBank = new Map<string, WalletGroupRow>();
+
+    for (const wallet of wallets) {
+        const bank = wallet.institution?.trim();
+        const key = wallet.bank_key
+            ? `bank:${wallet.bank_key}`
+            : `account:${wallet.id}`;
+        const existing = byBank.get(key);
+
+        if (existing) {
+            existing.wallets.push(wallet);
+            continue;
+        }
+
+        const group = { key, name: bank || wallet.name, wallets: [wallet] };
+        byBank.set(key, group);
+        groups.push(group);
+    }
+
+    return groups;
+}
+
+function groupTotals(
+    wallets: WalletRow[],
+): Array<{ currency: string; amount: number }> {
+    const totals = new Map<string, number>();
+
+    for (const wallet of wallets) {
+        totals.set(
+            wallet.currency,
+            (totals.get(wallet.currency) ?? 0) + wallet.balance,
+        );
+    }
+
+    return [...totals.entries()]
+        .map(([currency, amount]) => ({
+            currency,
+            amount: Math.round(amount * 100) / 100,
+        }))
+        .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+}
+
+function WalletLink({
+    wallet,
+    nested = false,
+}: {
+    wallet: WalletRow;
+    nested?: boolean;
+}) {
+    const locale = useLocale();
+    const meta = freshness(wallet, locale);
+
+    return (
+        <Link
+            href={`/accounts/${wallet.id}`}
+            className={cn(
+                '-mx-2 flex items-center gap-4 rounded-lg px-2 hover:bg-muted/60',
+                nested ? 'min-h-12 py-2' : 'min-h-16 py-3',
+            )}
+        >
+            {nested ? null : (
+                <BankLogo
+                    src={wallet.logo}
+                    name={wallet.institution ?? wallet.name}
+                    provider={wallet.provider}
+                    className="size-10 rounded-xl"
+                />
+            )}
+            <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-medium text-foreground">
+                    {wallet.name}
+                    {wallet.mask ? (
+                        <span className="font-normal text-muted-foreground">
+                            {' '}
+                            ··{wallet.mask.slice(-4)}
+                        </span>
+                    ) : null}
+                </span>
+                <span
+                    className={cn(
+                        'flex min-w-0 items-center gap-1 text-sm',
+                        wallet.status === 'needs_reauth' ||
+                            wallet.status === 'sync_failed'
+                            ? 'text-warning'
+                            : 'text-muted-foreground',
+                    )}
+                >
+                    {wallet.status === 'needs_reauth' ||
+                    wallet.status === 'sync_failed' ? (
+                        <TriangleAlert
+                            className="size-3.5 shrink-0"
+                            strokeWidth={1.75}
+                        />
+                    ) : null}
+                    {meta.source ? (
+                        <span className="min-w-0 truncate">{meta.source}</span>
+                    ) : null}
+                    {meta.when ? (
+                        <span className="shrink-0 whitespace-nowrap">
+                            {meta.source ? '· ' : ''}
+                            <span className="hidden tablet:inline">
+                                {meta.verb}{' '}
+                            </span>
+                            {meta.when}
+                        </span>
+                    ) : null}
+                </span>
+            </span>
+            <span
+                className={cn(
+                    'text-right text-base font-medium amount',
+                    amountTone(wallet.balance, false),
+                )}
+            >
+                {formatMoney(wallet.balance, wallet.currency, locale)}
+            </span>
+        </Link>
+    );
+}
+
+function WalletGroup({ group }: { group: WalletGroupRow }) {
+    const locale = useLocale();
+    const [open, setOpen] = useState(false);
+    const first = group.wallets[0];
+    const totals = groupTotals(group.wallets);
+    const latest = group.wallets.reduce<WalletRow>(
+        (best, wallet) =>
+            (wallet.last_synced_at ?? '') > (best.last_synced_at ?? '')
+                ? wallet
+                : best,
+        first,
+    );
+    const warning = group.wallets.find(
+        (wallet) =>
+            wallet.status === 'needs_reauth' || wallet.status === 'sync_failed',
+    );
+    const meta = freshness(warning ?? latest, locale);
+
+    return (
+        <div>
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="-mx-2 flex min-h-16 w-[calc(100%+1rem)] items-center gap-4 rounded-lg px-2 py-3 text-left hover:bg-muted/60"
+            >
+                <BankLogo
+                    src={first.logo}
+                    name={group.name}
+                    provider={first.provider}
+                    className="size-10 rounded-xl"
+                />
+                <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1 text-base font-medium text-foreground">
+                        <span className="truncate">{group.name}</span>
+                        <ChevronRight
+                            className={cn(
+                                'size-4 shrink-0 text-muted-foreground transition-transform',
+                                open && 'rotate-90',
+                            )}
+                            strokeWidth={1.75}
+                        />
+                    </span>
+                    <span
+                        className={cn(
+                            'flex min-w-0 items-center gap-1 text-sm',
+                            warning ? 'text-warning' : 'text-muted-foreground',
+                        )}
+                    >
+                        {warning ? (
+                            <TriangleAlert
+                                className="size-3.5 shrink-0"
+                                strokeWidth={1.75}
+                            />
+                        ) : null}
+                        <span className="min-w-0 truncate">
+                            {group.wallets.length} accounts
+                            {warning && meta.source ? ` · ${meta.source}` : ''}
+                        </span>
+                        {!warning && meta.when ? (
+                            <span className="shrink-0 whitespace-nowrap">
+                                ·{' '}
+                                <span className="hidden tablet:inline">
+                                    {meta.verb}{' '}
+                                </span>
+                                {meta.when}
+                            </span>
+                        ) : null}
+                    </span>
+                </span>
+                <span className="flex flex-col items-end text-right">
+                    {totals.map((total) => (
+                        <span
+                            key={total.currency}
+                            className={cn(
+                                'text-base font-medium amount',
+                                amountTone(total.amount, false),
+                            )}
+                        >
+                            {formatMoney(total.amount, total.currency, locale)}
+                        </span>
+                    ))}
+                </span>
+            </button>
+            {open ? (
+                <ul className="mb-2 ml-7 border-l border-border pl-4">
+                    {group.wallets.map((wallet) => (
+                        <li key={wallet.id}>
+                            <WalletLink wallet={wallet} nested />
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+        </div>
+    );
+}
+
 function Wallets({
     wallets,
     netWorth,
@@ -556,26 +785,42 @@ function Wallets({
                 </div>
             }
         >
-            <div className="mb-5 flex flex-wrap items-baseline gap-x-6 gap-y-1">
-                {netWorth.by_currency.map((row) => (
+            {multiCurrency ? (
+                <div className="mb-5">
                     <p
-                        key={row.currency}
                         className={cn(
                             'text-[1.75rem] leading-tight font-light amount',
-                            amountTone(row.amount, false),
+                            amountTone(netWorth.total, false),
                         )}
                     >
-                        {formatMoney(row.amount, row.currency, locale)}
+                        {formatMoney(netWorth.total, baseCurrency, locale)}
+                        <span className="ml-2 text-[15px] font-normal text-muted-foreground">
+                            in total
+                        </span>
                     </p>
-                ))}
-                {multiCurrency ? (
-                    <p className="text-[15px] text-muted-foreground">
-                        about{' '}
-                        {formatMoney(netWorth.total, baseCurrency, locale)} in
-                        total
+                    <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[15px] text-muted-foreground amount">
+                        {netWorth.by_currency.map((row) => (
+                            <span key={row.currency}>
+                                {formatMoney(row.amount, row.currency, locale)}
+                            </span>
+                        ))}
                     </p>
-                ) : null}
-            </div>
+                </div>
+            ) : (
+                <div className="mb-5">
+                    {netWorth.by_currency.map((row) => (
+                        <p
+                            key={row.currency}
+                            className={cn(
+                                'text-[1.75rem] leading-tight font-light amount',
+                                amountTone(row.amount, false),
+                            )}
+                        >
+                            {formatMoney(row.amount, row.currency, locale)}
+                        </p>
+                    ))}
+                </div>
+            )}
 
             {successMessage || errorMessage || popupBlocked || isRefreshing ? (
                 <p
@@ -602,84 +847,18 @@ function Wallets({
                 </p>
             ) : (
                 <ul className="grid grid-cols-[minmax(0,1fr)] gap-x-8 desk:grid-cols-[repeat(2,minmax(0,1fr))]">
-                    {wallets.map((wallet) => {
-                        const meta = freshness(wallet, locale);
-
-                        return (
-                            <li
-                                key={wallet.id}
-                                className="border-b border-border last:border-b-0 desk:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
-                            >
-                                <Link
-                                    href={`/accounts/${wallet.id}`}
-                                    className="-mx-2 flex min-h-16 items-center gap-4 rounded-lg px-2 py-3 hover:bg-muted/60"
-                                >
-                                    <BankLogo
-                                        src={wallet.logo}
-                                        name={wallet.institution ?? wallet.name}
-                                        provider={wallet.provider}
-                                        className="size-10 rounded-xl"
-                                    />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-base font-medium text-foreground">
-                                            {wallet.name}
-                                            {wallet.mask ? (
-                                                <span className="font-normal text-muted-foreground">
-                                                    {' '}
-                                                    ··{wallet.mask.slice(-4)}
-                                                </span>
-                                            ) : null}
-                                        </span>
-                                        <span
-                                            className={cn(
-                                                'flex min-w-0 items-center gap-1 text-sm',
-                                                wallet.status ===
-                                                    'needs_reauth' ||
-                                                    wallet.status ===
-                                                        'sync_failed'
-                                                    ? 'text-warning'
-                                                    : 'text-muted-foreground',
-                                            )}
-                                        >
-                                            {wallet.status === 'needs_reauth' ||
-                                            wallet.status === 'sync_failed' ? (
-                                                <TriangleAlert
-                                                    className="size-3.5 shrink-0"
-                                                    strokeWidth={1.75}
-                                                />
-                                            ) : null}
-                                            {meta.source ? (
-                                                <span className="min-w-0 truncate">
-                                                    {meta.source}
-                                                </span>
-                                            ) : null}
-                                            {meta.when ? (
-                                                <span className="shrink-0 whitespace-nowrap">
-                                                    {meta.source ? '· ' : ''}
-                                                    <span className="hidden tablet:inline">
-                                                        {meta.verb}{' '}
-                                                    </span>
-                                                    {meta.when}
-                                                </span>
-                                            ) : null}
-                                        </span>
-                                    </span>
-                                    <span
-                                        className={cn(
-                                            'text-right text-base font-medium amount',
-                                            amountTone(wallet.balance, false),
-                                        )}
-                                    >
-                                        {formatMoney(
-                                            wallet.balance,
-                                            wallet.currency,
-                                            locale,
-                                        )}
-                                    </span>
-                                </Link>
-                            </li>
-                        );
-                    })}
+                    {groupWallets(wallets).map((group) => (
+                        <li
+                            key={group.key}
+                            className="border-b border-border last:border-b-0 desk:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
+                        >
+                            {group.wallets.length === 1 ? (
+                                <WalletLink wallet={group.wallets[0]} />
+                            ) : (
+                                <WalletGroup group={group} />
+                            )}
+                        </li>
+                    ))}
                 </ul>
             )}
         </Panel>

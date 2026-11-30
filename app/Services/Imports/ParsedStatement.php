@@ -27,6 +27,8 @@ final class ParsedStatement
         public readonly array $sampleRows = [],
         public readonly ?array $mapping = null,
         public readonly ?string $layoutSignature = null,
+        /** Last day of the whole file, when this is one currency's part of a bigger file. */
+        public readonly ?string $fileDateTo = null,
     ) {}
 
     /**
@@ -86,6 +88,7 @@ final class ParsedStatement
             sampleRows: $this->sampleRows,
             mapping: $this->mapping,
             layoutSignature: $this->layoutSignature,
+            fileDateTo: max(array_map(fn (ParsedTransaction $transaction): string => $transaction->date, $this->transactions)),
         ))->withBalanceFromRunningTotals();
     }
 
@@ -133,6 +136,7 @@ final class ParsedStatement
             sampleRows: $this->sampleRows,
             mapping: $this->mapping,
             layoutSignature: $this->layoutSignature,
+            fileDateTo: $this->fileDateTo,
         );
     }
 }
