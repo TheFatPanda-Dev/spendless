@@ -1,4 +1,5 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import History from 'lucide-react/dist/esm/icons/history.js';
 import RefreshCw from 'lucide-react/dist/esm/icons/refresh-cw.js';
 import Trash2 from 'lucide-react/dist/esm/icons/trash-2.js';
 import { useMemo, useState } from 'react';
@@ -22,6 +23,7 @@ type Account = {
     official_name: string | null;
     institution_name: string | null;
     wallet_name: string | null;
+    wallet_id: number | null;
     institution_logo?: string | null;
     mask: string | null;
     currency: string | null;
@@ -433,6 +435,25 @@ export default function WalletSettings({
                                                     ) : null}
                                                 </div>
                                             </div>
+                                            {account.wallet_id !== null ? (
+                                                <Button
+                                                    asChild
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="rounded-lg"
+                                                >
+                                                    <Link
+                                                        href={`/wallets/${account.wallet_id}`}
+                                                        prefetch
+                                                    >
+                                                        <History
+                                                            className="size-4"
+                                                            strokeWidth={1.75}
+                                                        />
+                                                        Settings & history
+                                                    </Link>
+                                                </Button>
+                                            ) : null}
                                         </div>
 
                                         <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-center">

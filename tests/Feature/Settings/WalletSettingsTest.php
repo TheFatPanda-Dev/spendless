@@ -64,6 +64,7 @@ class WalletSettingsTest extends TestCase
                 ->where('accounts.0.id', $ownerAccount->id)
                 ->where('accounts.0.display_name', 'Daily spending')
                 ->where('accounts.0.wallet_name', 'Owner Wallet')
+                ->where('accounts.0.wallet_id', $ownerWallet->id)
                 ->where('base_currency.selected', 'EUR')
                 ->where('base_currency.options.0.code', 'EUR')
                 ->where('base_currency.options.0.label', 'EUR - Euro')

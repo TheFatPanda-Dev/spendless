@@ -41,8 +41,11 @@ export function useAccount() {
         reportHref: supportEmail
             ? `mailto:${supportEmail}?subject=${encodeURIComponent('SpendLess: report a problem')}`
             : null,
-        settingsActive:
-            currentUrl === '/settings' || currentUrl.startsWith('/settings/'),
+        // A wallet's settings and history page is opened from Settings › Wallets.
+        settingsActive: ['/settings', '/wallets'].some(
+            (prefix) =>
+                currentUrl === prefix || currentUrl.startsWith(`${prefix}/`),
+        ),
         logOut: () => {
             clearInactivityLogoutState();
             router.flushAll();

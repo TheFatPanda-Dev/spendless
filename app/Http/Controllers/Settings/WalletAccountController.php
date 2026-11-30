@@ -38,6 +38,8 @@ class WalletAccountController extends Controller
                 'institution_name' => $account->connection?->institution_name,
                 'institution_logo' => $account->connection?->logoUrl(),
                 'wallet_name' => $account->connection?->wallet?->name,
+                // Each wallet's own page holds its connection settings and import/sync history.
+                'wallet_id' => $account->connection?->wallet_id,
                 'mask' => $account->maskForDisplay(),
                 'currency' => $account->currency,
                 'is_active' => $account->is_active,

@@ -382,7 +382,7 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
     };
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Overview', href: '/dashboard' },
+        { title: 'Wallets', href: '/settings/wallets' },
         {
             title: wallet.name,
             href: `/wallets/${wallet.id}`,
