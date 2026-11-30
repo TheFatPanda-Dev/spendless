@@ -14,7 +14,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -114,7 +113,14 @@ class TagController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:50'],
-            'color' => ['required', 'string', Rule::in(array_column(CategoryOptions::colors(), 'value'))],
+            'color' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+                $isPreset = in_array($value, array_column(CategoryOptions::colors(), 'value'), true);
+                $isHex = is_string($value) && preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i', $value) === 1;
+
+                if (! $isPreset && ! $isHex) {
+                    $fail('Pick one of the colours or a custom one.');
+                }
+            }],
         ]);
         $name = trim(preg_replace('/\s+/u', ' ', $validated['name']) ?? '');
 
@@ -129,7 +135,23 @@ class TagController extends Controller
             ]);
         }
 
-        return ['name' => $name, 'color' => $validated['color']];
+        return ['name' => $name, 'color' => $this->normalizeColor($validated['color'])];
+    }
+
+    /** Presets stay as named; custom colours are stored as lowercase #rrggbb. */
+    private function normalizeColor(string $color): string
+    {
+        if (! str_starts_with($color, '#')) {
+            return $color;
+        }
+
+        $hex = strtolower(ltrim($color, '#'));
+
+        if (strlen($hex) === 3) {
+            $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+        }
+
+        return '#'.$hex;
     }
 
     private function authorizeTag(Request $request, Tag $tag): void

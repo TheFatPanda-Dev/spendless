@@ -7,7 +7,11 @@ import X from 'lucide-react/dist/esm/icons/x.js';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { CategoryIcon } from '@/components/category-icon';
-import { resolveCategoryColorPresentation } from '@/components/category-icon-utils';
+import {
+    isHexColor,
+    normalizeHexColor,
+    resolveCategoryColorPresentation,
+} from '@/components/category-icon-utils';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { TagChip } from '@/components/tag-chip';
@@ -167,7 +171,52 @@ function ColorSwatches({
                     style={{ backgroundColor: color.background }}
                 />
             ))}
+            <CustomColorSwatch value={value} onChange={onChange} />
         </div>
+    );
+}
+
+/** Last swatch: opens the system colour picker for any colour. */
+function CustomColorSwatch({
+    value,
+    onChange,
+}: {
+    value: string;
+    onChange: (value: string) => void;
+}) {
+    const isCustom = isHexColor(value);
+
+    return (
+        <label
+            title="Custom colour"
+            className={`relative size-6 cursor-pointer rounded-full border-2 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${
+                isCustom
+                    ? 'border-foreground'
+                    : 'border-transparent hover:border-foreground/30'
+            }`}
+            style={{
+                background: isCustom
+                    ? normalizeHexColor(value)
+                    : 'conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)',
+            }}
+        >
+            {isCustom ? null : (
+                <Plus
+                    className="absolute inset-0 m-auto size-3.5 text-white drop-shadow"
+                    strokeWidth={3}
+                    aria-hidden
+                />
+            )}
+            <input
+                type="color"
+                role="radio"
+                aria-checked={isCustom}
+                aria-label="Custom colour"
+                value={isCustom ? normalizeHexColor(value) : '#10b981'}
+                onChange={(event) => onChange(event.target.value)}
+                className="sr-only"
+            />
+        </label>
     );
 }
 

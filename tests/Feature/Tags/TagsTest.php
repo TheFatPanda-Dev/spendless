@@ -27,6 +27,18 @@ class TagsTest extends TestCase
             ->assertRedirect('/settings/tags?period=all');
     }
 
+    public function test_a_tag_can_use_a_custom_colour(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('tags.store'), ['name' => 'Golf', 'color' => '#F0A'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('#ff00aa', Tag::query()->sole()->color);
+
+        $this->actingAs($user)->post(route('tags.store'), ['name' => 'Flat', 'color' => 'not-a-colour'])
+            ->assertSessionHasErrors('color');
+    }
+
     public function test_a_transaction_can_be_tagged_and_untagged_from_its_account_page(): void
     {
         $user = User::factory()->create();
