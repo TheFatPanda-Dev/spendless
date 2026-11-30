@@ -76,7 +76,8 @@ class StatementImporter
 
         $stalePending = $dateFrom === null ? [] : $account->transactions()
             ->where('pending', true)
-            ->whereBetween('date', [$dateFrom, $dateTo])
+            ->whereDate('date', '>=', $dateFrom)
+            ->whereDate('date', '<=', $dateTo)
             ->get(['id', 'external_uid'])
             ->reject(fn (BankTransaction $row): bool => isset($records[$row->external_uid]))
             ->pluck('id')

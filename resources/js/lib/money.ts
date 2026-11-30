@@ -6,6 +6,17 @@ export type SignDisplay = 'auto' | 'always' | 'never';
 
 const formatters = new Map<string, Intl.NumberFormat>();
 
+/**
+ * Locale for dates that spell out words (weekdays, month names).
+ *
+ * The user's saved locale is a *number format* preference (e.g. de-DE for
+ * 1.000,00). The app UI is English, so spelled-out dates must stay English
+ * rather than following that preference into German, French, etc.
+ */
+export function dateTextLocale(locale: string): string {
+    return /^en(-|$)/i.test(locale) ? locale : 'en-GB';
+}
+
 function formatter(locale: string, currency: string): Intl.NumberFormat {
     const key = `${locale}|${currency}`;
     let cached = formatters.get(key);
@@ -67,7 +78,7 @@ export function formatMonth(
         return date;
     }
 
-    return new Intl.DateTimeFormat(locale, {
+    return new Intl.DateTimeFormat(dateTextLocale(locale), {
         month: style,
         year: 'numeric',
         timeZone: 'UTC',
@@ -86,7 +97,7 @@ export function formatDay(
         return date;
     }
 
-    return new Intl.DateTimeFormat(locale, {
+    return new Intl.DateTimeFormat(dateTextLocale(locale), {
         day: 'numeric',
         month: 'short',
         ...(withYear ? { year: 'numeric' } : {}),

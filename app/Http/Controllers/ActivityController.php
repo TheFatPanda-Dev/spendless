@@ -51,7 +51,8 @@ class ActivityController extends Controller
 
         $query = BankTransaction::query()
             ->whereIn('bank_account_id', $accountId !== null ? [$accountId] : $accounts->keys()->all())
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $to->toDateString())
             ->when($type === 'expense', fn ($query) => $query
                 ->where(fn ($inner) => $inner->where('amount', '<', 0)->orWhereRaw($isMoneyBack))
                 ->whereRaw('not ('.$isTransfer.')'))

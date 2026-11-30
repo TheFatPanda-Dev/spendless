@@ -3,7 +3,7 @@ import type { ReactNode, Ref } from 'react';
 import { IconTile, useLocale } from '@/components/kit';
 import { TagChip } from '@/components/tag-chip';
 import type { TagColorOption, TagOption } from '@/components/tag-chip';
-import { amountTone, formatMoney } from '@/lib/money';
+import { amountTone, dateTextLocale, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 export type LedgerTransaction = {
@@ -49,7 +49,7 @@ export function payeeOf(transaction: LedgerTransaction): string {
 function dayLabel(date: string, locale: string): string {
     const [year, month, day] = date.split('-').map(Number);
 
-    return new Intl.DateTimeFormat(locale, {
+    return new Intl.DateTimeFormat(dateTextLocale(locale), {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
