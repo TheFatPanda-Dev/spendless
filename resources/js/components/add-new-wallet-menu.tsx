@@ -1,4 +1,11 @@
 import { router, useForm, usePage } from '@inertiajs/react';
+import type { LucideIcon } from 'lucide-react';
+import Banknote from 'lucide-react/dist/esm/icons/banknote.js';
+import Building2 from 'lucide-react/dist/esm/icons/building-2.js';
+import ChartCandlestick from 'lucide-react/dist/esm/icons/chart-candlestick.js';
+import FileUp from 'lucide-react/dist/esm/icons/file-up.js';
+import Landmark from 'lucide-react/dist/esm/icons/landmark.js';
+import PiggyBank from 'lucide-react/dist/esm/icons/piggy-bank.js';
 import Plus from 'lucide-react/dist/esm/icons/plus.js';
 import { useMemo, useState } from 'react';
 import AssetAccountDialog from '@/components/asset-account-dialog';
@@ -16,6 +23,7 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -26,6 +34,38 @@ import {
     formatLocalizedDecimal,
     normalizeLocalizedNumber,
 } from '@/lib/localized-number';
+
+/** One way to add a wallet: an icon tile, a title and a short line on what it does. */
+function MenuOption({
+    icon: Icon,
+    title,
+    description,
+    onSelect,
+}: {
+    icon: LucideIcon;
+    title: string;
+    description: string;
+    onSelect: (event: Event) => void;
+}) {
+    return (
+        <DropdownMenuItem
+            onSelect={onSelect}
+            className="cursor-pointer gap-3 rounded-xl px-2.5 py-2"
+        >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
+                <Icon className="size-[18px]" strokeWidth={1.75} />
+            </span>
+            <span className="min-w-0">
+                <span className="block text-[15px] leading-tight font-medium text-foreground">
+                    {title}
+                </span>
+                <span className="block text-[13px] leading-tight text-muted-foreground">
+                    {description}
+                </span>
+            </span>
+        </DropdownMenuItem>
+    );
+}
 
 type AddNewWalletMenuProps = {
     onConnectBank: () => void;
@@ -86,60 +126,71 @@ export default function AddNewWalletMenu({
                     </Button>
                 </DropdownMenuTrigger>
 
-                <DropdownMenuContent align="end" className="w-60">
-                    <DropdownMenuItem
+                <DropdownMenuContent
+                    align="end"
+                    sideOffset={8}
+                    className="w-[19rem] rounded-2xl p-1.5 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35)]"
+                >
+                    <MenuOption
+                        icon={Landmark}
+                        title="Connect a bank account"
+                        description="Live balance and transactions"
                         onSelect={() => {
                             setOpen(false);
                             onConnectBank();
                         }}
-                    >
-                        Connect a bank account
-                    </DropdownMenuItem>
+                    />
                     {page.props.plaid_enabled === true ? (
-                        <DropdownMenuItem
+                        <MenuOption
+                            icon={Building2}
+                            title="Connect a UK bank"
+                            description="Through Plaid"
                             onSelect={() => {
                                 setOpen(false);
                                 openPlaidPopup();
                             }}
-                        >
-                            Connect a UK bank (Plaid)
-                        </DropdownMenuItem>
+                        />
                     ) : null}
-                    <DropdownMenuItem
+                    <MenuOption
+                        icon={FileUp}
+                        title="Import bank statement"
+                        description="CSV, Excel or OFX file from your bank"
                         onSelect={() => {
                             setOpen(false);
                             router.visit('/imports/new');
                         }}
-                    >
-                        Import bank statement
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                    />
+                    <DropdownMenuSeparator className="mx-1.5" />
+                    <MenuOption
+                        icon={ChartCandlestick}
+                        title="Connect Interactive Brokers"
+                        description="Portfolio value from a Flex Query"
                         onSelect={(event) => {
                             event.preventDefault();
                             setOpen(false);
                             setIbkrDialogOpen(true);
                         }}
-                    >
-                        Connect Interactive Brokers
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                    />
+                    <MenuOption
+                        icon={PiggyBank}
+                        title="Add Cash ISA or pension"
+                        description="Track a balance you update yourself"
                         onSelect={(event) => {
                             event.preventDefault();
                             setOpen(false);
                             setAssetDialogOpen(true);
                         }}
-                    >
-                        Add Cash ISA or pension
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                    />
+                    <MenuOption
+                        icon={Banknote}
+                        title="Add cash wallet"
+                        description="Notes and coins in your pocket"
                         onSelect={(event) => {
                             event.preventDefault();
                             setOpen(false);
                             setManualDialogOpen(true);
                         }}
-                    >
-                        Add cash wallet
-                    </DropdownMenuItem>
+                    />
                 </DropdownMenuContent>
             </DropdownMenu>
 

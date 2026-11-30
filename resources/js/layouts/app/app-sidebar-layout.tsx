@@ -4,7 +4,6 @@ import ChartPie from 'lucide-react/dist/esm/icons/chart-pie.js';
 import Check from 'lucide-react/dist/esm/icons/check.js';
 import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.js';
 import Ellipsis from 'lucide-react/dist/esm/icons/ellipsis.js';
-import FileUp from 'lucide-react/dist/esm/icons/file-up.js';
 import LayoutGrid from 'lucide-react/dist/esm/icons/layout-grid.js';
 import LogOut from 'lucide-react/dist/esm/icons/log-out.js';
 import MessageSquareWarning from 'lucide-react/dist/esm/icons/message-square-warning.js';
@@ -55,18 +54,12 @@ const PRIMARY: Destination[] = [
         title: 'Overview',
         href: '/dashboard',
         icon: LayoutGrid,
-        // Wallets are opened from the Overview's wallet list.
-        matches: ['/wallets', '/accounts'],
+        // Wallets and statement imports are reached from the Overview's wallet card.
+        matches: ['/wallets', '/accounts', '/imports'],
     },
     { title: 'Activity', href: '/activity', icon: TextAlignStart },
     { title: 'Budgets', href: '/budgets', icon: ChartPie },
     { title: 'Subscriptions', href: SUBSCRIPTIONS_HREF, icon: Repeat },
-    {
-        title: 'Imports',
-        href: '/imports/new',
-        icon: FileUp,
-        matches: ['/imports'],
-    },
 ];
 
 /** Phone bottom tabs: the four most used places, the rest under More. */
@@ -350,7 +343,13 @@ function PhoneTabs() {
                         ))}
                     </div>
 
-                    <div className="mt-2 flex flex-col gap-1 border-t border-border pt-3">
+                    <div
+                        className={cn(
+                            'flex flex-col gap-1',
+                            MORE.length > 0 &&
+                                'mt-2 border-t border-border pt-3',
+                        )}
+                    >
                         <Link
                             href={SETTINGS_HREF}
                             prefetch
