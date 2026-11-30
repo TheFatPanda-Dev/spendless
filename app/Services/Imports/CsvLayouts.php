@@ -160,7 +160,6 @@ final class CsvLayouts
         $transactions = [];
         $warnings = [];
         $currencies = [];
-        $products = [];
 
         foreach ($dataRows as $cells) {
             $row = [];
@@ -180,10 +179,6 @@ final class CsvLayouts
                 continue;
             }
 
-            if ($key === 'revolut') {
-                $products[$row['product'] ?? ''] = ($products[$row['product'] ?? ''] ?? 0) + 1;
-            }
-
             if ($transaction->currency !== null) {
                 $currencies[$transaction->currency] = ($currencies[$transaction->currency] ?? 0) + 1;
             }
@@ -191,15 +186,8 @@ final class CsvLayouts
             $transactions[] = ['transaction' => $transaction, 'product' => $row['product'] ?? ''];
         }
 
-        // A Revolut export can mix the main account with savings "products": keep the main one.
-        if (count($products) > 1) {
-            arsort($products);
-            $mainProduct = (string) array_key_first($products);
-            $transactions = array_values(array_filter($transactions, fn (array $item): bool => $item['product'] === $mainProduct));
-            $warnings[] = sprintf('The file contains several Revolut products; only "%s" is imported.', $mainProduct !== '' ? $mainProduct : 'main account');
-        }
-
-        // Several currencies (a Revolut export of every account) go to one account each.
+        // Several currencies and products (a Revolut export of every account) go to one
+        // account each.
         arsort($currencies);
         $currency = $currencies === [] ? null : (string) array_key_first($currencies);
 
@@ -266,6 +254,7 @@ final class CsvLayouts
             fingerprint: implode('|', ['revolut', $started['datetime'], $description, $row['type'] ?? '', $row['product'] ?? '']),
             // Both sides of a currency exchange start at the same moment.
             pairKey: strtoupper(trim($row['type'] ?? '')) === 'EXCHANGE' ? 'revolut-exchange|'.$started['datetime'] : null,
+            product: trim($row['product'] ?? '') ?: null,
         );
     }
 

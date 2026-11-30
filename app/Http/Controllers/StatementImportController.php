@@ -92,14 +92,18 @@ class StatementImportController extends Controller
 
         $importer = app(StatementImporter::class);
         $currency = $account?->currency ?? $statement->currency ?? 'GBP';
-        $plan = $importer->plan($statement->forCurrency($currency), $account, $currency);
-        $others = $this->otherCurrencies($request->user(), $statement, $account, $currency)
+        $primaryKey = $this->primaryKey($statement, $account, $currency);
+        $primary = $statement->forPart($primaryKey);
+        $plan = $importer->plan($primary, $account, $currency);
+        $others = $this->otherParts($request->user(), $statement, $account, $primaryKey)
             ->map(function (array $other) use ($importer, $statement): array {
-                $part = $statement->forCurrency($other['currency']);
+                $part = $statement->forPart($other['key']);
                 $plan = $importer->plan($part, $other['account'], $other['currency']);
 
                 return [
+                    'key' => $other['key'],
                     'currency' => $other['currency'],
+                    'product' => $other['product'],
                     'account' => $other['account'] !== null ? ['id' => $other['account']->id, 'name' => $other['account']->display_name ?: $other['account']->name] : null,
                     'new_name' => $other['name'],
                     'total' => count($plan->records),
@@ -112,7 +116,6 @@ class StatementImportController extends Controller
                 ];
             })
             ->values();
-        $primary = $statement->forCurrency($currency);
 
         return Inertia::render('imports/preview', [
             'token' => $token,
@@ -148,7 +151,7 @@ class StatementImportController extends Controller
             'target' => $account !== null ? (string) $account->id : 'new',
             'accounts' => $accounts->map(fn (BankAccount $item): array => $this->accountSummary($item))->values(),
             'suggestion' => [
-                'name' => $statement->isMultiCurrency()
+                'name' => $statement->isMultiPart()
                     ? $this->walletName($statement, $currency)
                     : (trim(implode(' ', array_filter([$statement->bank, $statement->accountHint]))) ?: 'Imported account'),
                 'institution' => $statement->bank,
@@ -203,6 +206,10 @@ class StatementImportController extends Controller
             'currency' => ['required_if:target,new', 'nullable', 'string', 'size:3'],
             'kind' => ['required_if:target,new', 'nullable', Rule::in(CreateImportedAccount::KINDS)],
             'balance' => ['nullable', 'numeric', 'between:-999999999999.99,999999999999.99'],
+            // Per other currency in the file: import it or not, and a new wallet's name.
+            'others' => ['nullable', 'array'],
+            'others.*.import' => ['boolean'],
+            'others.*.name' => ['nullable', 'string', 'max:120'],
         ]);
 
         $account = $validated['target'] === 'new'
@@ -233,7 +240,8 @@ class StatementImportController extends Controller
         ]);
 
         $currency = (string) $account->currency;
-        $primary = $statement->forCurrency($currency);
+        $primaryKey = $this->primaryKey($statement, $account, $currency);
+        $primary = $statement->forPart($primaryKey);
         $plan = $importer->plan($primary, $account, $currency);
         $import = $importer->apply(
             $plan,
@@ -246,13 +254,20 @@ class StatementImportController extends Controller
         $imports = [['account' => $account, 'plan' => $plan]];
         $addedElsewhere = [];
 
-        // The file's other currencies go to the bank's wallet in that currency, created if missing.
-        foreach ($this->otherCurrencies($user, $statement, $account, $currency) as $other) {
-            $part = $statement->forCurrency($other['currency']);
+        // The file's other accounts (currencies, savings) go to the bank's matching
+        // wallet, or a new one when the user ticked it.
+        foreach ($this->otherParts($user, $statement, $account, $primaryKey) as $other) {
+            $choice = $validated['others'][$other['key']] ?? [];
+
+            if (! ($choice['import'] ?? true)) {
+                continue;
+            }
+
+            $part = $statement->forPart($other['key']);
             $otherAccount = $other['account'] ?? $createImportedAccount($user, [
-                'name' => $other['name'],
+                'name' => trim((string) ($choice['name'] ?? '')) ?: $other['name'],
                 'currency' => $other['currency'],
-                'kind' => 'current',
+                'kind' => $other['product'] !== null ? 'savings' : 'current',
                 'institution' => $account->connection?->institution_name ?? $statement->bank,
             ]);
             $otherPlan = $importer->plan($part, $otherAccount, $other['currency']);
@@ -348,36 +363,71 @@ class StatementImportController extends Controller
     }
 
     /**
-     * For a file with rows in several currencies: where each currency other than the
-     * chosen account's goes. That is an imported account of the same bank in that
-     * currency, or a new one named like "Revolut EUR".
-     *
-     * @return Collection<int, array{currency: string, account: BankAccount|null, name: string}>
+     * Which of the file's accounts goes into the chosen account: its currency's main
+     * product, or that currency's savings product when the account is a savings one.
      */
-    private function otherCurrencies(User $user, ParsedStatement $statement, ?BankAccount $account, string $currency): Collection
+    private function primaryKey(ParsedStatement $statement, ?BankAccount $account, string $currency): string
     {
-        if (! $statement->isMultiCurrency()) {
+        $parts = collect($statement->parts())->where('currency', strtoupper($currency));
+
+        if ($account?->subtype === 'savings') {
+            $savings = $parts->first(fn (array $part): bool => $part['product'] !== null);
+
+            if ($savings !== null) {
+                return $savings['key'];
+            }
+        }
+
+        return ParsedStatement::currencyKey($currency);
+    }
+
+    /**
+     * For a file holding several accounts (currencies, a savings product): where each
+     * one other than the chosen account's goes. That is an imported account of the
+     * same bank, currency and kind, or a new one named like "Revolut EUR".
+     *
+     * @return Collection<int, array{key: string, currency: string, product: string|null, account: BankAccount|null, name: string}>
+     */
+    private function otherParts(User $user, ParsedStatement $statement, ?BankAccount $account, string $primaryKey): Collection
+    {
+        if (! $statement->isMultiPart()) {
             return collect();
         }
 
-        $bank = InstitutionLogos::bankKey($account?->connection?->institution_name ?? $statement->bank);
+        $bankName = $account?->connection?->institution_name;
+        $bank = InstitutionLogos::bankKey($bankName ?? $statement->bank);
         $candidates = $this->importAccounts($user)
             ->reject(fn (BankAccount $item): bool => $item->id === $account?->id)
             ->filter(fn (BankAccount $item): bool => $bank !== null && InstitutionLogos::bankKey($item->connection?->institution_name) === $bank);
+        $taken = [];
 
-        return collect($statement->currencies())
-            ->reject(fn (string $code): bool => $code === strtoupper($currency))
-            ->map(fn (string $code): array => [
-                'currency' => $code,
-                'account' => $candidates->first(fn (BankAccount $item): bool => strtoupper((string) $item->currency) === $code),
-                'name' => $this->walletName($statement, $code, $account?->connection?->institution_name),
-            ])
+        return collect($statement->parts())
+            ->reject(fn (array $part): bool => $part['key'] === $primaryKey)
+            ->map(function (array $part) use ($candidates, &$taken, $statement, $bankName): array {
+                $savings = $part['product'] !== null;
+                $matches = $candidates->filter(fn (BankAccount $item): bool => ! isset($taken[$item->id])
+                    && strtoupper((string) $item->currency) === $part['currency']
+                    && ($item->subtype === 'savings') === $savings);
+                $found = $savings
+                    ? ($matches->first(fn (BankAccount $item): bool => str_contains(mb_strtolower((string) ($item->display_name ?: $item->name)), mb_strtolower((string) $part['product']))) ?? $matches->first())
+                    : $matches->first();
+
+                if ($found !== null) {
+                    $taken[$found->id] = true;
+                }
+
+                return [
+                    ...$part,
+                    'account' => $found,
+                    'name' => $this->walletName($statement, trim(($part['product'] ?? '').' '.$part['currency']), $bankName),
+                ];
+            })
             ->values();
     }
 
-    private function walletName(ParsedStatement $statement, string $currency, ?string $bank = null): string
+    private function walletName(ParsedStatement $statement, string $suffix, ?string $bank = null): string
     {
-        return trim(($bank ?: $statement->bank ?: 'Imported').' '.strtoupper($currency));
+        return trim(($bank ?: $statement->bank ?: 'Imported').' '.$suffix);
     }
 
     /**

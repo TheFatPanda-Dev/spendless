@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
@@ -62,7 +63,9 @@ type Props = {
         pending: boolean;
     }>;
     others: Array<{
+        key: string;
         currency: string;
+        product: string | null;
         account: { id: number; name: string } | null;
         new_name: string;
         total: number;
@@ -196,8 +199,25 @@ export default function ImportPreview({
     });
 
     const isNewAccount = target === 'new';
+    const [choices, setChoices] = useState<
+        Record<string, { import: boolean; name: string }>
+    >({});
+    const choiceFor = (other: Props['others'][number]) =>
+        choices[other.key] ?? { import: true, name: other.new_name };
+    const setChoice = (
+        other: Props['others'][number],
+        change: Partial<{ import: boolean; name: string }>,
+    ): void =>
+        setChoices({
+            ...choices,
+            [other.key]: { ...choiceFor(other), ...change },
+        });
     const newAcrossFile =
-        summary.new + others.reduce((sum, other) => sum + other.new, 0);
+        summary.new +
+        others.reduce(
+            (sum, other) => sum + (choiceFor(other).import ? other.new : 0),
+            0,
+        );
     const needsBalance = statement.closing_balance === null;
 
     const changeTarget = (value: string): void => {
@@ -238,6 +258,12 @@ export default function ImportPreview({
     };
 
     const confirm = (): void => {
+        confirmForm.transform((data) => ({
+            ...data,
+            others: Object.fromEntries(
+                others.map((other) => [other.key, choiceFor(other)]),
+            ),
+        }));
         confirmForm.post(`/imports/${token}/confirm`, { preserveScroll: true });
     };
 
@@ -610,7 +636,7 @@ export default function ImportPreview({
                                 },
                                 others.length > 0
                                     ? {
-                                          label: 'Other currencies',
+                                          label: 'Other accounts',
                                           value: others.length,
                                       }
                                     : {
@@ -710,50 +736,81 @@ export default function ImportPreview({
                     <section className={`space-y-3 ${panelClasses}`}>
                         <div>
                             <h3 className="font-medium">
-                                Other currencies in this file
+                                Other accounts in this file
                             </h3>
                             <p className="text-sm text-muted-foreground">
                                 The {summary.currency} rows go into the account
-                                below. Each other currency goes into its own
-                                wallet, and exchanges between them are linked as
-                                transfers.
+                                below. Tick the other accounts to import too;
+                                each goes into its own wallet in the
+                                statement&apos;s currency, and exchanges between
+                                them are linked as transfers.
                             </p>
                         </div>
                         <ul className="divide-y divide-border rounded-lg border border-border">
-                            {others.map((other) => (
-                                <li
-                                    key={other.currency}
-                                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="font-medium">
-                                            {other.account
-                                                ? other.account.name
-                                                : other.new_name}
-                                            {other.account ? null : (
-                                                <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-normal">
-                                                    New wallet
-                                                </span>
-                                            )}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {other.closing_balance !== null &&
-                                            other.balance_date
-                                                ? `Balance on ${formatDisplayDate(other.balance_date, locale)}: ${money(other.closing_balance, other.currency)}`
-                                                : other.currency}
-                                        </p>
-                                    </div>
-                                    <p className="text-muted-foreground">
-                                        {other.new} new
-                                        {other.updated > 0
-                                            ? ` · ${other.updated} already imported`
-                                            : ''}
-                                        {other.removed > 0
-                                            ? ` · ${other.removed} removed`
-                                            : ''}
-                                    </p>
-                                </li>
-                            ))}
+                            {others.map((other) => {
+                                const choice = choiceFor(other);
+                                const id = `other-${other.key}`;
+
+                                return (
+                                    <li
+                                        key={other.key}
+                                        className="flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-3 text-sm"
+                                    >
+                                        <Checkbox
+                                            id={id}
+                                            className="mt-0.5"
+                                            checked={choice.import}
+                                            onCheckedChange={(checked) =>
+                                                setChoice(other, {
+                                                    import: checked === true,
+                                                })
+                                            }
+                                        />
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <Label
+                                                htmlFor={id}
+                                                className="flex flex-wrap items-center gap-2 font-medium"
+                                            >
+                                                {other.account
+                                                    ? `Import into ${other.account.name}`
+                                                    : `Add a ${other.product ? `${other.product} ` : ''}${other.currency} wallet`}
+                                                {other.account ? null : (
+                                                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-normal">
+                                                        New
+                                                    </span>
+                                                )}
+                                            </Label>
+                                            <p className="text-xs text-muted-foreground">
+                                                {other.currency}
+                                                {other.closing_balance !==
+                                                    null && other.balance_date
+                                                    ? ` · balance on ${formatDisplayDate(other.balance_date, locale)}: ${money(other.closing_balance, other.currency)}`
+                                                    : ''}
+                                                {` · ${other.new} new`}
+                                                {other.updated > 0
+                                                    ? ` · ${other.updated} already imported`
+                                                    : ''}
+                                                {other.removed > 0
+                                                    ? ` · ${other.removed} removed`
+                                                    : ''}
+                                            </p>
+                                            {!other.account && choice.import ? (
+                                                <Input
+                                                    aria-label={`Name for the new ${other.product ? `${other.product} ` : ''}${other.currency} wallet`}
+                                                    className="mt-1 h-9 max-w-xs"
+                                                    value={choice.name}
+                                                    onChange={(event) =>
+                                                        setChoice(other, {
+                                                            name: event.target
+                                                                .value,
+                                                        })
+                                                    }
+                                                />
+                                            ) : null}
+                                        </div>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </section>
                 ) : null}

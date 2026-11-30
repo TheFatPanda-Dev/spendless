@@ -298,6 +298,76 @@ class StatementImportTest extends TestCase
         $this->assertSame('Monzo Bank', $other->connection->institution_name);
     }
 
+    public function test_other_accounts_in_a_file_can_be_left_out_or_named(): void
+    {
+        $user = User::factory()->create();
+        $header = "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n";
+        $token = $this->upload($user, 'revolut-all.csv', $header
+            ."CARD_PAYMENT,Current,2026-10-01 09:15:02,2026-10-02 08:00:11,Tesco,-12.40,0.00,GBP,COMPLETED,987.60\n"
+            ."CARD_PAYMENT,Current,2026-10-03 12:00:00,2026-10-04 08:00:00,Cafe Paris,-15.00,0.00,EUR,COMPLETED,100.00\n"
+            ."CARD_PAYMENT,Current,2026-10-04 12:00:00,2026-10-05 08:00:00,Bodega,-20.00,0.00,USD,COMPLETED,-20.00\n");
+
+        $this->actingAs($user)->post(route('imports.confirm', $token), [
+            'target' => 'new',
+            'name' => 'Revolut GBP',
+            'institution' => 'Revolut',
+            'currency' => 'GBP',
+            'kind' => 'current',
+            'others' => [
+                'EUR' => ['import' => true, 'name' => 'Revolut Euro'],
+                'USD' => ['import' => false, 'name' => 'Revolut USD'],
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Imported 1 new transaction, and 1 into Revolut Euro.');
+
+        $this->assertSame(['Revolut Euro', 'Revolut GBP'], BankAccount::query()->orderBy('name')->pluck('name')->all());
+        $this->assertSame('EUR', BankAccount::query()->where('name', 'Revolut Euro')->value('currency'));
+        $this->assertSame(0, BankTransaction::query()->where('currency', 'USD')->count());
+    }
+
+    public function test_importing_from_any_revolut_wallet_updates_current_and_savings_accounts(): void
+    {
+        $user = User::factory()->create();
+        $eur = app(CreateImportedAccount::class)($user, ['name' => 'Revolut - EUR', 'currency' => 'EUR', 'kind' => 'current', 'institution' => 'Revolut']);
+        $gbp = app(CreateImportedAccount::class)($user, ['name' => 'Revolut - GBP', 'currency' => 'GBP', 'kind' => 'current', 'institution' => 'Revolut']);
+        $header = "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n";
+        $token = $this->upload($user, 'revolut-all.csv', $header
+            ."CARD_PAYMENT,Current,2026-10-01 09:15:02,2026-10-02 08:00:11,Tesco,-12.40,0.00,GBP,COMPLETED,987.60\n"
+            ."TRANSFER,Current,2026-10-02 11:00:00,2026-10-02 11:00:00,To Savings,-100.00,0.00,GBP,COMPLETED,887.60\n"
+            ."TRANSFER,Savings,2026-10-02 11:00:00,2026-10-02 11:00:00,From Current,100.00,0.00,GBP,COMPLETED,600.00\n"
+            ."CARD_PAYMENT,Current,2026-10-03 12:00:00,2026-10-04 08:00:00,Cafe Paris,-15.00,0.00,EUR,COMPLETED,100.00\n", $eur);
+
+        $this->actingAs($user)->get(route('imports.show', $token))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('target', (string) $eur->id)
+                ->where('summary.new', 1)
+                ->has('others', 2)
+                ->where('others.0.key', 'GBP')
+                ->where('others.0.account.id', $gbp->id)
+                ->where('others.1.key', 'GBP-savings')
+                ->where('others.1.product', 'Savings')
+                ->where('others.1.account', null)
+                ->where('others.1.new_name', 'Revolut Savings GBP'));
+
+        $this->confirmInto($user, $token, $eur)
+            ->assertSessionHas('success', 'Imported 1 new transaction, and 2 into Revolut - GBP, 1 into Revolut Savings GBP.');
+
+        $savings = BankAccount::query()->where('name', 'Revolut Savings GBP')->sole();
+        $this->assertSame('savings', $savings->subtype);
+        $this->assertSame(600.0, (float) $savings->balances_encrypted['current']);
+        $this->assertSame(887.6, (float) $gbp->fresh()->balances_encrypted['current']);
+        $this->assertSame(100.0, (float) $eur->fresh()->balances_encrypted['current']);
+
+        // Next time the savings wallet is found again, from whichever wallet the import starts.
+        $again = $this->upload($user, 'revolut-all.csv', $header
+            ."TRANSFER,Savings,2026-10-02 11:00:00,2026-10-02 11:00:00,From Current,100.00,0.00,GBP,COMPLETED,600.00\n"
+            ."CARD_PAYMENT,Current,2026-10-03 12:00:00,2026-10-04 08:00:00,Cafe Paris,-15.00,0.00,EUR,COMPLETED,100.00\n", $gbp);
+        $this->actingAs($user)->get(route('imports.show', $again))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('others.0.account.id', $savings->id)
+                ->where('others.1.account.id', $eur->id));
+    }
+
     private function upload(User $user, string $name, string $contents, ?BankAccount $account = null): string
     {
         $response = $this->actingAs($user)->post(route('imports.store'), [

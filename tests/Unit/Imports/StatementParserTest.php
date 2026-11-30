@@ -65,8 +65,9 @@ CSV, 'csv'));
         $this->assertSame('revolut', $statement->format);
         $this->assertSame('Revolut', $statement->bank);
         $this->assertSame('GBP', $statement->currency);
-        $this->assertCount(5, $statement->transactions, 'The savings product row is left out');
-        $this->assertNotEmpty($statement->warnings);
+        $this->assertCount(6, $statement->transactions, 'Savings rows are kept for their own account');
+        $this->assertSame(['GBP', 'GBP-savings'], array_column($statement->parts(), 'key'));
+        $this->assertSame('Savings', $this->byPayee($statement->transactions)['To pocket']->product);
 
         // Revolut's text column is the merchant (payee); its type is the description.
         $byPayee = $this->byPayee($statement->transactions);
@@ -76,8 +77,10 @@ CSV, 'csv'));
         $this->assertSame('Card payment', $byPayee['Tesco']->description);
         $this->assertTrue($byPayee['Pret A Manger']->pending);
         $this->assertTrue($byPayee['Cancelled order']->cancelled);
-        $this->assertSame(937.35, $statement->closingBalance, 'Latest completed running balance');
-        $this->assertSame('2026-10-02', $statement->balanceDate);
+        $current = $statement->forPart('GBP');
+        $this->assertSame(937.35, $current->closingBalance, 'Latest completed running balance of the current account');
+        $this->assertSame('2026-10-02', $current->balanceDate);
+        $this->assertSame(10.0, $statement->forPart('GBP-savings')->closingBalance);
     }
 
     public function test_barclays_csv(): void

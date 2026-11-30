@@ -24,5 +24,7 @@ final class ParsedTransaction
         public readonly ?string $fingerprint = null,
         /** Rows sharing a key are the two sides of one move between accounts (a currency exchange). */
         public readonly ?string $pairKey = null,
+        /** The bank's product the row belongs to, e.g. Revolut "Current" or "Savings". */
+        public readonly ?string $product = null,
     ) {}
 }

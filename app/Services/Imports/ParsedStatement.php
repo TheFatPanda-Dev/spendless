@@ -2,8 +2,12 @@
 
 namespace App\Services\Imports;
 
+use Illuminate\Support\Str;
+
 final class ParsedStatement
 {
+    private string|false|null $mainProduct = false;
+
     /**
      * @param  list<ParsedTransaction>  $transactions
      * @param  list<string>  $warnings
@@ -32,45 +36,54 @@ final class ParsedStatement
     ) {}
 
     /**
-     * Currencies the rows carry, most rows first. Empty when the file has no currency column.
+     * The accounts a file holds, most rows first: one per currency, and one per extra
+     * product (a Revolut "Savings" account next to "Current") in that currency.
      *
-     * @return list<string>
+     * @return list<array{key: string, currency: string, product: string|null}>
      */
-    public function currencies(): array
+    public function parts(): array
     {
         $counts = [];
+        $parts = [];
 
         foreach ($this->transactions as $transaction) {
-            if ($transaction->currency !== null && $transaction->currency !== '') {
-                $code = strtoupper($transaction->currency);
-                $counts[$code] = ($counts[$code] ?? 0) + 1;
-            }
+            $part = $this->partOf($transaction);
+            $counts[$part['key']] = ($counts[$part['key']] ?? 0) + 1;
+            $parts[$part['key']] ??= $part;
         }
 
         arsort($counts);
 
-        return array_map('strval', array_keys($counts));
+        return array_values(array_map(fn (string|int $key): array => $parts[(string) $key], array_keys($counts)));
     }
 
     /**
-     * True when rows in more than one currency should go to one account each.
+     * True when the rows belong to more than one account (several currencies or products).
      */
-    public function isMultiCurrency(): bool
+    public function isMultiPart(): bool
     {
-        return count($this->currencies()) > 1;
+        return count($this->parts()) > 1;
     }
 
     /**
-     * Only the rows in one currency, with the balance worked out from those rows alone
-     * (a running balance column is per currency in a multi-currency file).
+     * The key of the main product's part in a currency, e.g. "EUR".
      */
-    public function forCurrency(string $currency): self
+    public static function currencyKey(string $currency): string
     {
-        if (! $this->isMultiCurrency()) {
+        return strtoupper($currency);
+    }
+
+    /**
+     * Only one account's rows, with the balance worked out from those rows alone (a
+     * running balance column is per account in a multi-account file).
+     */
+    public function forPart(string $key): self
+    {
+        if (! $this->isMultiPart()) {
             return $this;
         }
 
-        $currency = strtoupper($currency);
+        $part = collect($this->parts())->firstWhere('key', $key);
 
         return (new self(
             format: $this->format,
@@ -78,10 +91,10 @@ final class ParsedStatement
             bank: $this->bank,
             transactions: array_values(array_filter(
                 $this->transactions,
-                fn (ParsedTransaction $transaction): bool => $transaction->currency === null || strtoupper($transaction->currency) === $currency,
+                fn (ParsedTransaction $transaction): bool => $this->partOf($transaction)['key'] === $key,
             )),
             accountHint: $this->accountHint,
-            currency: $currency,
+            currency: $part['currency'] ?? strtoupper(explode('-', $key)[0]),
             warnings: $this->warnings,
             needsMapping: $this->needsMapping,
             columns: $this->columns,
@@ -90,6 +103,43 @@ final class ParsedStatement
             layoutSignature: $this->layoutSignature,
             fileDateTo: max(array_map(fn (ParsedTransaction $transaction): string => $transaction->date, $this->transactions)),
         ))->withBalanceFromRunningTotals();
+    }
+
+    /**
+     * @return array{key: string, currency: string, product: string|null}
+     */
+    private function partOf(ParsedTransaction $transaction): array
+    {
+        $currency = strtoupper((string) ($transaction->currency ?: $this->currency ?: 'GBP'));
+        $product = $transaction->product !== null && $transaction->product !== $this->mainProduct() ? $transaction->product : null;
+
+        return [
+            'key' => $product === null ? $currency : $currency.'-'.Str::slug($product),
+            'currency' => $currency,
+            'product' => $product,
+        ];
+    }
+
+    /**
+     * The everyday account's product: "Current" in a Revolut file, else the most common.
+     */
+    private function mainProduct(): ?string
+    {
+        if ($this->mainProduct === false) {
+            $counts = [];
+
+            foreach ($this->transactions as $transaction) {
+                if ($transaction->product !== null) {
+                    $counts[$transaction->product] = ($counts[$transaction->product] ?? 0) + 1;
+                }
+            }
+
+            arsort($counts);
+            // Revolut's everyday account is "Current", even in a file mostly about savings.
+            $this->mainProduct = isset($counts['Current']) ? 'Current' : ($counts === [] ? null : (string) array_key_first($counts));
+        }
+
+        return $this->mainProduct;
     }
 
     public function withBalanceFromRunningTotals(): self
