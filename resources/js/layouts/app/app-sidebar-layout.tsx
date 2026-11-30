@@ -7,6 +7,7 @@ import Ellipsis from 'lucide-react/dist/esm/icons/ellipsis.js';
 import FileUp from 'lucide-react/dist/esm/icons/file-up.js';
 import LayoutGrid from 'lucide-react/dist/esm/icons/layout-grid.js';
 import LogOut from 'lucide-react/dist/esm/icons/log-out.js';
+import Repeat from 'lucide-react/dist/esm/icons/repeat.js';
 import ShieldUser from 'lucide-react/dist/esm/icons/shield-user.js';
 import SlidersHorizontal from 'lucide-react/dist/esm/icons/sliders-horizontal.js';
 import Tags from 'lucide-react/dist/esm/icons/tags.js';
@@ -40,6 +41,8 @@ type Destination = {
     external?: boolean;
 };
 
+const SUBSCRIPTIONS_HREF = '/subscriptions';
+
 const ADMIN: Destination = {
     title: 'Admin',
     href: '/admin',
@@ -51,6 +54,7 @@ const PRIMARY: Destination[] = [
     { title: 'Overview', href: '/dashboard', icon: LayoutGrid },
     { title: 'Activity', href: '/activity', icon: TextAlignStart },
     { title: 'Budgets', href: '/budgets', icon: ChartPie },
+    { title: 'Subscriptions', href: SUBSCRIPTIONS_HREF, icon: Repeat },
     {
         title: 'Wallets',
         href: '/wallets',
@@ -74,7 +78,41 @@ const SETTINGS: Destination = {
 };
 
 /** Phone bottom tabs: the four most used places, the rest under More. */
-const TABS = PRIMARY.slice(0, 4);
+const TAB_HREFS = ['/dashboard', '/activity', '/budgets', '/wallets'];
+const TABS = PRIMARY.filter((destination) =>
+    TAB_HREFS.includes(destination.href),
+);
+const MORE = PRIMARY.filter(
+    (destination) => !TAB_HREFS.includes(destination.href),
+);
+
+/** Destinations that need the user's attention: subscriptions without an end date. */
+function useNeedsAttention(): (destination: Destination) => string | null {
+    const { subscriptionsMissingEnd } = usePage<{
+        subscriptionsMissingEnd?: number;
+    }>().props;
+    const missing = subscriptionsMissingEnd ?? 0;
+
+    return (destination) =>
+        destination.href === SUBSCRIPTIONS_HREF && missing > 0
+            ? missing === 1
+                ? '1 subscription has no end date'
+                : `${missing} subscriptions have no end date`
+            : null;
+}
+
+/** A small exclamation mark on a menu icon. */
+function AttentionBadge({ label }: { label: string }) {
+    return (
+        <span
+            className="absolute -top-1 -right-1.5 flex size-[15px] items-center justify-center rounded-full bg-warning text-[11px] leading-none font-bold text-white ring-2 ring-sidebar"
+            title={label}
+        >
+            <span aria-hidden>!</span>
+            <span className="sr-only">{label}</span>
+        </span>
+    );
+}
 
 function useIsActive(): (destination: Destination) => boolean {
     const { currentUrl } = useCurrentUrl();
@@ -90,10 +128,12 @@ function RailLink({
     destination,
     active,
     compact,
+    attention = null,
 }: {
     destination: Destination;
     active: boolean;
     compact: boolean;
+    attention?: string | null;
 }) {
     const Icon = destination.icon;
 
@@ -108,7 +148,10 @@ function RailLink({
     );
     const content = (
         <>
-            <Icon className="size-[22px] shrink-0" strokeWidth={1.75} />
+            <span className="relative shrink-0">
+                <Icon className="size-[22px]" strokeWidth={1.75} />
+                {attention ? <AttentionBadge label={attention} /> : null}
+            </span>
             <span className={compact ? 'leading-none' : undefined}>
                 {destination.title}
             </span>
@@ -137,6 +180,7 @@ function RailLink({
 
 function Rail({ compact }: { compact: boolean }) {
     const isActive = useIsActive();
+    const needsAttention = useNeedsAttention();
     const { auth } = usePage<{ auth: { user: { is_admin?: boolean } } }>()
         .props;
     return (
@@ -163,6 +207,7 @@ function Rail({ compact }: { compact: boolean }) {
                         destination={destination}
                         active={isActive(destination)}
                         compact={compact}
+                        attention={needsAttention(destination)}
                     />
                 ))}
             </nav>
@@ -187,15 +232,15 @@ function Rail({ compact }: { compact: boolean }) {
 
 function PhoneTabs() {
     const isActive = useIsActive();
+    const needsAttention = useNeedsAttention();
     const [moreOpen, setMoreOpen] = useState(false);
     const { auth } = usePage<{ auth: { user: { is_admin?: boolean } } }>()
         .props;
-    const extra = [
-        ...PRIMARY.slice(4),
-        ...(auth.user?.is_admin ? [ADMIN] : []),
-        SETTINGS,
-    ];
+    const extra = [...MORE, ...(auth.user?.is_admin ? [ADMIN] : []), SETTINGS];
     const moreActive = extra.some((destination) => isActive(destination));
+    const moreAttention =
+        extra.map((destination) => needsAttention(destination)).find(Boolean) ??
+        null;
 
     return (
         <>
@@ -254,7 +299,15 @@ function PhoneTabs() {
                                 : 'text-muted-foreground',
                         )}
                     >
-                        <Ellipsis className="size-[22px]" strokeWidth={1.75} />
+                        <span className="relative">
+                            <Ellipsis
+                                className="size-[22px]"
+                                strokeWidth={1.75}
+                            />
+                            {moreAttention ? (
+                                <AttentionBadge label={moreAttention} />
+                            ) : null}
+                        </span>
                     </span>
                     <span
                         className={
@@ -289,6 +342,7 @@ function PhoneTabs() {
                                     destination={destination}
                                     active={isActive(destination)}
                                     compact={false}
+                                    attention={needsAttention(destination)}
                                 />
                             </div>
                         ))}
