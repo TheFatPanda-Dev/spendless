@@ -27,7 +27,13 @@ import { useBankAccountLinkedRefresh } from '@/hooks/use-bank-account-linked-ref
 import { useSyncAllConnections } from '@/hooks/use-sync-all-connections';
 import AppLayout from '@/layouts/app-layout';
 import { openBankPopup } from '@/lib/bank-popup';
-import { amountTone, formatDay, formatMonth, formatMoney } from '@/lib/money';
+import {
+    amountTone,
+    dateTextLocale,
+    formatDay,
+    formatMonth,
+    formatMoney,
+} from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Month = { start: string; end: string };
@@ -165,7 +171,7 @@ function freshness(
               hour: '2-digit',
               minute: '2-digit',
           }).format(date)
-        : new Intl.DateTimeFormat(locale, {
+        : new Intl.DateTimeFormat(dateTextLocale(locale), {
               day: 'numeric',
               month: 'short',
           }).format(date);

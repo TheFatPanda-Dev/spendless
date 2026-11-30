@@ -25,7 +25,13 @@ import { TransactionLedger } from '@/components/transaction-ledger';
 import { Button } from '@/components/ui/button';
 import { useSyncAllConnections } from '@/hooks/use-sync-all-connections';
 import AppLayout from '@/layouts/app-layout';
-import { amountTone, formatDay, formatMonth, formatMoney } from '@/lib/money';
+import {
+    amountTone,
+    dateTextLocale,
+    formatDay,
+    formatMonth,
+    formatMoney,
+} from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { BankConnectionStatus, BreadcrumbItem } from '@/types';
 
@@ -99,7 +105,7 @@ function when(iso: string | null, locale: string): string | null {
         return null;
     }
 
-    return new Intl.DateTimeFormat(locale, {
+    return new Intl.DateTimeFormat(dateTextLocale(locale), {
         day: 'numeric',
         month: 'short',
         hour: '2-digit',
