@@ -174,7 +174,6 @@ export function TransactionLedger<T extends LedgerTransaction>({
                                 transferNote,
                                 possibleTransfer ? 'transfer?' : null,
                                 description,
-                                transaction.pending ? 'pending' : null,
                             ]
                                 .filter(Boolean)
                                 .join(' · ');
@@ -206,8 +205,13 @@ export function TransactionLedger<T extends LedgerTransaction>({
                                             income={income}
                                         />
                                         <span className="min-w-0">
-                                            <span className="block truncate text-base font-medium text-foreground">
-                                                {payee}
+                                            <span className="flex min-w-0 items-center gap-2">
+                                                <span className="truncate text-base font-medium text-foreground">
+                                                    {payee}
+                                                </span>
+                                                {transaction.pending ? (
+                                                    <PendingBadge />
+                                                ) : null}
                                             </span>
                                             <span className="block truncate text-sm text-muted-foreground tablet:hidden">
                                                 {phoneMeta}
@@ -246,9 +250,6 @@ export function TransactionLedger<T extends LedgerTransaction>({
                                                     Transfer?
                                                 </span>
                                             ) : null}
-                                            {transaction.pending
-                                                ? ' · pending'
-                                                : ''}
                                         </span>
                                         <span
                                             className="hidden truncate text-base text-muted-foreground tablet:block"
@@ -287,5 +288,17 @@ export function TransactionLedger<T extends LedgerTransaction>({
                 </section>
             ))}
         </div>
+    );
+}
+
+/** The bank has not settled this payment yet; its amount can still change. */
+export function PendingBadge() {
+    return (
+        <span
+            className="shrink-0 rounded-full bg-warning-surface px-2 py-0.5 text-xs font-medium text-warning"
+            title="Not settled by the bank yet; the amount can still change"
+        >
+            Pending
+        </span>
     );
 }
