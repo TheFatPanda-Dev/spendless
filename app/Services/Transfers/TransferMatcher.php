@@ -228,6 +228,34 @@ class TransferMatcher
         });
     }
 
+    /**
+     * Two rows the bank itself says belong together (both sides of a Revolut exchange):
+     * link them without asking, unless either side is already linked or the user said
+     * this pair is not a transfer.
+     */
+    public function linkKnownPair(User $user, BankTransaction $out, BankTransaction $in): bool
+    {
+        if ((float) $out->amount >= 0 || (float) $in->amount <= 0
+            || $out->bank_account_id === $in->bank_account_id
+            || $out->transfer_partner_id !== null || $in->transfer_partner_id !== null) {
+            return false;
+        }
+
+        $dismissed = TransferMatch::query()
+            ->where('outgoing_transaction_id', $out->id)
+            ->where('incoming_transaction_id', $in->id)
+            ->where('status', '!=', TransferMatch::STATUS_SUGGESTED)
+            ->exists();
+
+        if ($dismissed) {
+            return false;
+        }
+
+        DB::transaction(fn () => $this->link($user, $out, $in, confirmedByUser: false));
+
+        return true;
+    }
+
     public function confirm(User $user, TransferMatch $match): void
     {
         DB::transaction(function () use ($user, $match): void {

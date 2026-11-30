@@ -29,6 +29,66 @@ final class ParsedStatement
         public readonly ?string $layoutSignature = null,
     ) {}
 
+    /**
+     * Currencies the rows carry, most rows first. Empty when the file has no currency column.
+     *
+     * @return list<string>
+     */
+    public function currencies(): array
+    {
+        $counts = [];
+
+        foreach ($this->transactions as $transaction) {
+            if ($transaction->currency !== null && $transaction->currency !== '') {
+                $code = strtoupper($transaction->currency);
+                $counts[$code] = ($counts[$code] ?? 0) + 1;
+            }
+        }
+
+        arsort($counts);
+
+        return array_map('strval', array_keys($counts));
+    }
+
+    /**
+     * True when rows in more than one currency should go to one account each.
+     */
+    public function isMultiCurrency(): bool
+    {
+        return count($this->currencies()) > 1;
+    }
+
+    /**
+     * Only the rows in one currency, with the balance worked out from those rows alone
+     * (a running balance column is per currency in a multi-currency file).
+     */
+    public function forCurrency(string $currency): self
+    {
+        if (! $this->isMultiCurrency()) {
+            return $this;
+        }
+
+        $currency = strtoupper($currency);
+
+        return (new self(
+            format: $this->format,
+            formatLabel: $this->formatLabel,
+            bank: $this->bank,
+            transactions: array_values(array_filter(
+                $this->transactions,
+                fn (ParsedTransaction $transaction): bool => $transaction->currency === null || strtoupper($transaction->currency) === $currency,
+            )),
+            accountHint: $this->accountHint,
+            currency: $currency,
+            warnings: $this->warnings,
+            needsMapping: $this->needsMapping,
+            columns: $this->columns,
+            sampleRows: $this->sampleRows,
+            mapping: $this->mapping,
+            layoutSignature: $this->layoutSignature,
+        ))->withBalanceFromRunningTotals();
+    }
+
     public function withBalanceFromRunningTotals(): self
     {
         if ($this->closingBalance !== null) {

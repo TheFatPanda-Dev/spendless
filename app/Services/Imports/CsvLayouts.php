@@ -199,12 +199,9 @@ final class CsvLayouts
             $warnings[] = sprintf('The file contains several Revolut products; only "%s" is imported.', $mainProduct !== '' ? $mainProduct : 'main account');
         }
 
+        // Several currencies (a Revolut export of every account) go to one account each.
         arsort($currencies);
         $currency = $currencies === [] ? null : (string) array_key_first($currencies);
-
-        if (count($currencies) > 1) {
-            $warnings[] = sprintf('The file contains several currencies (%s). Only the account\'s currency is imported.', implode(', ', array_keys($currencies)));
-        }
 
         return (new ParsedStatement(
             format: $key,
@@ -267,6 +264,8 @@ final class CsvLayouts
             // Revolut has no reference; the start time + description survive the
             // pending -> completed change even when an FX amount settles differently.
             fingerprint: implode('|', ['revolut', $started['datetime'], $description, $row['type'] ?? '', $row['product'] ?? '']),
+            // Both sides of a currency exchange start at the same moment.
+            pairKey: strtoupper(trim($row['type'] ?? '')) === 'EXCHANGE' ? 'revolut-exchange|'.$started['datetime'] : null,
         );
     }
 

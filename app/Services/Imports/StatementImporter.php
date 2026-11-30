@@ -31,6 +31,7 @@ class StatementImporter
         $records = [];
         $cancelled = [];
         $occurrences = [];
+        $pairKeys = [];
         $skipped = 0;
 
         foreach ($statement->transactions as $transaction) {
@@ -46,6 +47,10 @@ class StatementImporter
                 $cancelled[] = $uid;
 
                 continue;
+            }
+
+            if ($transaction->pairKey !== null && ! $transaction->pending) {
+                $pairKeys[$uid] = $transaction->pairKey;
             }
 
             $records[$uid] = [
@@ -65,7 +70,7 @@ class StatementImporter
         $dateTo = $dates === [] ? null : max($dates);
 
         if ($account === null || ! $account->exists) {
-            return new ImportPlan($records, [], [], [], $skipped, $dateFrom, $dateTo);
+            return new ImportPlan($records, [], [], [], $skipped, $dateFrom, $dateTo, $pairKeys);
         }
 
         $existingUids = [];
@@ -93,7 +98,51 @@ class StatementImporter
             skipped: $skipped,
             dateFrom: $dateFrom,
             dateTo: $dateTo,
+            pairKeys: $pairKeys,
         );
+    }
+
+    /**
+     * Link the two sides of each exchange in a file once both are stored, as a transfer
+     * between the accounts. Pairs the user already linked or unlinked are left alone.
+     *
+     * @param  list<array{account: BankAccount, plan: ImportPlan}>  $imports
+     */
+    public function linkPairs(User $user, array $imports): int
+    {
+        $sides = [];
+
+        foreach ($imports as ['account' => $account, 'plan' => $plan]) {
+            foreach ($plan->pairKeys as $uid => $key) {
+                $sides[$key][] = ['account_id' => $account->id, 'uid' => (string) $uid];
+            }
+        }
+
+        $linked = 0;
+
+        foreach ($sides as $pair) {
+            if (count($pair) !== 2 || $pair[0]['account_id'] === $pair[1]['account_id']) {
+                continue;
+            }
+
+            $transactions = array_map(fn (array $side): ?BankTransaction => BankTransaction::query()
+                ->where('bank_account_id', $side['account_id'])
+                ->where('external_uid', $side['uid'])
+                ->first(), $pair);
+
+            if (in_array(null, $transactions, true)) {
+                continue;
+            }
+
+            usort($transactions, fn (BankTransaction $a, BankTransaction $b): int => (float) $a->amount <=> (float) $b->amount);
+            [$out, $in] = $transactions;
+
+            if ($this->transfers->linkKnownPair($user, $out, $in)) {
+                $linked++;
+            }
+        }
+
+        return $linked;
     }
 
     public function apply(

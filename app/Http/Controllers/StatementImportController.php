@@ -89,8 +89,29 @@ class StatementImportController extends Controller
             return to_route('imports.create')->with('error', $exception->getMessage());
         }
 
+        $importer = app(StatementImporter::class);
         $currency = $account?->currency ?? $statement->currency ?? 'GBP';
-        $plan = app(StatementImporter::class)->plan($statement, $account, $currency);
+        $plan = $importer->plan($statement->forCurrency($currency), $account, $currency);
+        $others = $this->otherCurrencies($request->user(), $statement, $account, $currency)
+            ->map(function (array $other) use ($importer, $statement): array {
+                $part = $statement->forCurrency($other['currency']);
+                $plan = $importer->plan($part, $other['account'], $other['currency']);
+
+                return [
+                    'currency' => $other['currency'],
+                    'account' => $other['account'] !== null ? ['id' => $other['account']->id, 'name' => $other['account']->display_name ?: $other['account']->name] : null,
+                    'new_name' => $other['name'],
+                    'total' => count($plan->records),
+                    'new' => $plan->newCount(),
+                    'updated' => $plan->updatedCount(),
+                    'removed' => $plan->removedCount(),
+                    'new_total' => $plan->newTotal(),
+                    'closing_balance' => $part->closingBalance,
+                    'balance_date' => $part->balanceDate,
+                ];
+            })
+            ->values();
+        $primary = $statement->forCurrency($currency);
 
         return Inertia::render('imports/preview', [
             'token' => $token,
@@ -101,8 +122,8 @@ class StatementImportController extends Controller
                 'bank' => $statement->bank,
                 'account_hint' => $statement->accountHint,
                 'currency' => $statement->currency,
-                'closing_balance' => $statement->closingBalance,
-                'balance_date' => $statement->balanceDate,
+                'closing_balance' => $primary->closingBalance,
+                'balance_date' => $primary->balanceDate,
                 'warnings' => $statement->warnings,
                 'needs_mapping' => $statement->needsMapping,
                 'is_generic' => $statement->format === 'csv',
@@ -122,10 +143,13 @@ class StatementImportController extends Controller
                 'currency' => $currency,
             ],
             'rows' => $plan->sample(),
+            'others' => $others,
             'target' => $account !== null ? (string) $account->id : 'new',
             'accounts' => $accounts->map(fn (BankAccount $item): array => $this->accountSummary($item))->values(),
             'suggestion' => [
-                'name' => trim(implode(' ', array_filter([$statement->bank, $statement->accountHint]))) ?: 'Imported account',
+                'name' => $statement->isMultiCurrency()
+                    ? $this->walletName($statement, $currency)
+                    : (trim(implode(' ', array_filter([$statement->bank, $statement->accountHint]))) ?: 'Imported account'),
                 'institution' => $statement->bank,
                 'currency' => $statement->currency ?? 'GBP',
             ],
@@ -207,15 +231,38 @@ class StatementImportController extends Controller
             'institution' => $validated['institution'] ?? $statement->bank,
         ]);
 
-        $plan = $importer->plan($statement, $account, (string) $account->currency);
+        $currency = (string) $account->currency;
+        $primary = $statement->forCurrency($currency);
+        $plan = $importer->plan($primary, $account, $currency);
         $import = $importer->apply(
             $plan,
-            $statement,
+            $primary,
             $account,
             $user,
             $upload['filename'],
             isset($validated['balance']) ? (float) $validated['balance'] : null,
         );
+        $imports = [['account' => $account, 'plan' => $plan]];
+        $addedElsewhere = [];
+
+        // The file's other currencies go to the bank's wallet in that currency, created if missing.
+        foreach ($this->otherCurrencies($user, $statement, $account, $currency) as $other) {
+            $part = $statement->forCurrency($other['currency']);
+            $otherAccount = $other['account'] ?? $createImportedAccount($user, [
+                'name' => $other['name'],
+                'currency' => $other['currency'],
+                'kind' => 'current',
+                'institution' => $account->connection?->institution_name ?? $statement->bank,
+            ]);
+            $otherPlan = $importer->plan($part, $otherAccount, $other['currency']);
+            $otherImport = $importer->apply($otherPlan, $part, $otherAccount, $user, $upload['filename']);
+            $imports[] = ['account' => $otherAccount, 'plan' => $otherPlan];
+            $addedElsewhere[] = sprintf('%d into %s', $otherImport->rows_added, $otherAccount->display_name ?: $otherAccount->name);
+        }
+
+        if (count($imports) > 1) {
+            $importer->linkPairs($user, $imports);
+        }
 
         $this->rememberMapping($account, $statement);
         $this->forget($token, $upload);
@@ -225,10 +272,11 @@ class StatementImportController extends Controller
             'start_date' => ($import->date_to ?? now())->copy()->startOfMonth()->toDateString(),
             'end_date' => ($import->date_to ?? now())->copy()->endOfMonth()->toDateString(),
         ])->with('success', sprintf(
-            'Imported %d new transaction%s%s.',
+            'Imported %d new transaction%s%s%s.',
             $import->rows_added,
             $import->rows_added === 1 ? '' : 's',
             $import->rows_updated > 0 ? sprintf(' (%d already there)', $import->rows_updated) : '',
+            $addedElsewhere !== [] ? ', and '.implode(', ', $addedElsewhere) : '',
         ));
     }
 
@@ -296,6 +344,39 @@ class StatementImportController extends Controller
     private function cacheKey(string $token): string
     {
         return 'statement-import:'.$token;
+    }
+
+    /**
+     * For a file with rows in several currencies: where each currency other than the
+     * chosen account's goes. That is an imported account of the same bank in that
+     * currency, or a new one named like "Revolut EUR".
+     *
+     * @return Collection<int, array{currency: string, account: BankAccount|null, name: string}>
+     */
+    private function otherCurrencies(User $user, ParsedStatement $statement, ?BankAccount $account, string $currency): Collection
+    {
+        if (! $statement->isMultiCurrency()) {
+            return collect();
+        }
+
+        $bank = mb_strtolower(trim((string) ($account?->connection?->institution_name ?? $statement->bank)));
+        $candidates = $this->importAccounts($user)
+            ->reject(fn (BankAccount $item): bool => $item->id === $account?->id)
+            ->filter(fn (BankAccount $item): bool => $bank !== '' && mb_strtolower(trim((string) $item->connection?->institution_name)) === $bank);
+
+        return collect($statement->currencies())
+            ->reject(fn (string $code): bool => $code === strtoupper($currency))
+            ->map(fn (string $code): array => [
+                'currency' => $code,
+                'account' => $candidates->first(fn (BankAccount $item): bool => strtoupper((string) $item->currency) === $code),
+                'name' => $this->walletName($statement, $code, $account?->connection?->institution_name),
+            ])
+            ->values();
+    }
+
+    private function walletName(ParsedStatement $statement, string $currency, ?string $bank = null): string
+    {
+        return trim(($bank ?: $statement->bank ?: 'Imported').' '.strtoupper($currency));
     }
 
     /**

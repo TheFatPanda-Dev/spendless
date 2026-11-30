@@ -61,6 +61,18 @@ type Props = {
         currency: string;
         pending: boolean;
     }>;
+    others: Array<{
+        currency: string;
+        account: { id: number; name: string } | null;
+        new_name: string;
+        total: number;
+        new: number;
+        updated: number;
+        removed: number;
+        new_total: number;
+        closing_balance: number | null;
+        balance_date: string | null;
+    }>;
     target: string;
     accounts: Array<{ id: number; name: string; currency: string }>;
     suggestion: { name: string; institution: string | null; currency: string };
@@ -120,6 +132,7 @@ export default function ImportPreview({
     statement,
     summary,
     rows,
+    others,
     target,
     accounts,
     suggestion,
@@ -183,6 +196,8 @@ export default function ImportPreview({
     });
 
     const isNewAccount = target === 'new';
+    const newAcrossFile =
+        summary.new + others.reduce((sum, other) => sum + other.new, 0);
     const needsBalance = statement.closing_balance === null;
 
     const changeTarget = (value: string): void => {
@@ -193,7 +208,7 @@ export default function ImportPreview({
                 preserveScroll: true,
                 preserveState: true,
                 replace: true,
-                only: ['summary', 'rows', 'target', 'statement'],
+                only: ['summary', 'rows', 'others', 'target', 'statement'],
             },
         );
         confirmForm.setData('target', value);
@@ -593,10 +608,15 @@ export default function ImportPreview({
                                     label: 'Removed (cancelled)',
                                     value: summary.removed,
                                 },
-                                {
-                                    label: 'Skipped (other currency)',
-                                    value: summary.skipped,
-                                },
+                                others.length > 0
+                                    ? {
+                                          label: 'Other currencies',
+                                          value: others.length,
+                                      }
+                                    : {
+                                          label: 'Skipped (other currency)',
+                                          value: summary.skipped,
+                                      },
                             ].map((item) => (
                                 <div
                                     key={item.label}
@@ -683,6 +703,58 @@ export default function ImportPreview({
                                 ) : null}
                             </div>
                         ) : null}
+                    </section>
+                ) : null}
+
+                {!statement.needs_mapping && others.length > 0 ? (
+                    <section className={`space-y-3 ${panelClasses}`}>
+                        <div>
+                            <h3 className="font-medium">
+                                Other currencies in this file
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                                The {summary.currency} rows go into the account
+                                below. Each other currency goes into its own
+                                wallet, and exchanges between them are linked as
+                                transfers.
+                            </p>
+                        </div>
+                        <ul className="divide-y divide-border rounded-lg border border-border">
+                            {others.map((other) => (
+                                <li
+                                    key={other.currency}
+                                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="font-medium">
+                                            {other.account
+                                                ? other.account.name
+                                                : other.new_name}
+                                            {other.account ? null : (
+                                                <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-normal">
+                                                    New wallet
+                                                </span>
+                                            )}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {other.closing_balance !== null &&
+                                            other.balance_date
+                                                ? `Balance on ${formatDisplayDate(other.balance_date, locale)}: ${money(other.closing_balance, other.currency)}`
+                                                : other.currency}
+                                        </p>
+                                    </div>
+                                    <p className="text-muted-foreground">
+                                        {other.new} new
+                                        {other.updated > 0
+                                            ? ` · ${other.updated} already imported`
+                                            : ''}
+                                        {other.removed > 0
+                                            ? ` · ${other.removed} removed`
+                                            : ''}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
                     </section>
                 ) : null}
 
@@ -852,8 +924,8 @@ export default function ImportPreview({
                             {confirmForm.processing ? (
                                 <Loader2 className="size-4 animate-spin" />
                             ) : null}
-                            {summary.new > 0
-                                ? `Import ${summary.new} transaction${summary.new === 1 ? '' : 's'}`
+                            {newAcrossFile > 0
+                                ? `Import ${newAcrossFile} transaction${newAcrossFile === 1 ? '' : 's'}`
                                 : 'Import'}
                         </Button>
                     </div>
