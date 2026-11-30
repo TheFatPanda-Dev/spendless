@@ -13,6 +13,7 @@ final class ImportPlan
      * @param  array<string, true>  $existingUids  Uids already stored for the account.
      * @param  list<string>  $cancelledUids  Previously imported rows the bank has since cancelled.
      * @param  list<int>  $stalePendingIds  Pending rows that the new file no longer contains.
+     * @param  array<string, string>  $pairKeys  Uid => key shared with the other side of an exchange.
      */
     public function __construct(
         public readonly array $records,
@@ -22,6 +23,7 @@ final class ImportPlan
         public readonly int $skipped,
         public readonly ?string $dateFrom,
         public readonly ?string $dateTo,
+        public readonly array $pairKeys = [],
     ) {}
 
     public function newCount(): int

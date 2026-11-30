@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Imports;
 
+use App\Actions\Categories\CreateDefaultMainCategories;
+use App\Actions\Wallets\CreateImportedAccount;
 use App\Models\BankAccount;
 use App\Models\BankConnection;
 use App\Models\BankTransaction;
@@ -193,6 +195,76 @@ class StatementImportTest extends TestCase
         $this->actingAs($user)->post(route('imports.store'), [
             'file' => UploadedFile::fake()->createWithContent('statement.pdf', '%PDF-1.4'),
         ])->assertSessionHasErrors('file');
+    }
+
+    public function test_a_multi_currency_revolut_file_fills_a_wallet_per_currency_and_links_exchanges(): void
+    {
+        $user = User::factory()->create();
+        app(CreateDefaultMainCategories::class)->handle($user);
+        $header = "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n";
+        $file = $header
+            ."TOPUP,Current,2026-10-01 07:00:00,2026-10-01 07:00:01,Payment from John,1000.00,0.00,GBP,COMPLETED,1000.00\n"
+            ."CARD_PAYMENT,Current,2026-10-01 09:15:02,2026-10-02 08:00:11,Tesco,-12.40,0.00,GBP,COMPLETED,987.60\n"
+            ."EXCHANGE,Current,2026-10-02 10:00:00,2026-10-02 10:00:00,Exchanged to EUR,-100.00,0.00,GBP,COMPLETED,887.60\n"
+            ."EXCHANGE,Current,2026-10-02 10:00:00,2026-10-02 10:00:00,Exchanged to EUR,115.00,0.00,EUR,COMPLETED,115.00\n"
+            ."CARD_PAYMENT,Current,2026-10-03 12:00:00,2026-10-04 08:00:00,Cafe Paris,-15.00,0.00,EUR,COMPLETED,100.00\n"
+            ."CARD_PAYMENT,Current,2026-10-04 12:00:00,2026-10-05 08:00:00,Bodega,-20.00,0.00,USD,COMPLETED,-20.00\n";
+
+        // Revolut EUR already exists from an earlier import; USD does not.
+        $eur = app(CreateImportedAccount::class)($user, ['name' => 'Revolut EUR', 'currency' => 'EUR', 'kind' => 'current', 'institution' => 'Revolut']);
+
+        $token = $this->upload($user, 'revolut-all.csv', $file);
+
+        $this->actingAs($user)->get(route('imports.show', $token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('summary.currency', 'GBP')
+                ->where('summary.new', 3)
+                ->where('summary.skipped', 0)
+                ->where('statement.closing_balance', 887.6)
+                ->where('suggestion.name', 'Revolut GBP')
+                ->has('others', 2)
+                ->where('others.0.currency', 'EUR')
+                ->where('others.0.account.id', $eur->id)
+                ->where('others.0.new', 2)
+                ->where('others.0.closing_balance', 100)
+                ->where('others.1.currency', 'USD')
+                ->where('others.1.account', null)
+                ->where('others.1.new_name', 'Revolut USD'));
+
+        $this->actingAs($user)->post(route('imports.confirm', $token), [
+            'target' => 'new',
+            'name' => 'Revolut GBP',
+            'institution' => 'Revolut',
+            'currency' => 'GBP',
+            'kind' => 'current',
+        ])->assertRedirect()->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Imported 3 new transactions, and 2 into Revolut EUR, 1 into Revolut USD.');
+
+        $gbp = BankAccount::query()->where('name', 'Revolut GBP')->sole();
+        $usd = BankAccount::query()->where('name', 'Revolut USD')->sole();
+        $this->assertSame('USD', $usd->currency);
+        $this->assertSame(['GBP'], $gbp->transactions()->distinct()->pluck('currency')->all());
+        $this->assertSame(3, $gbp->transactions()->count());
+        $this->assertSame(2, $eur->transactions()->count());
+        $this->assertSame(1, $usd->transactions()->count());
+        $this->assertSame(887.6, (float) $gbp->fresh()->balances_encrypted['current']);
+        $this->assertSame(100.0, (float) $eur->fresh()->balances_encrypted['current']);
+
+        $out = $gbp->transactions()->where('amount', -100)->sole();
+        $in = $eur->transactions()->where('amount', 115)->sole();
+        $exchange = Category::query()->where('user_id', $user->id)->where('name', 'Currency Exchange')->sole();
+        $this->assertSame($in->id, $out->transfer_partner_id);
+        $this->assertSame($out->id, $in->transfer_partner_id);
+        $this->assertSame($exchange->id, $out->category_id);
+        $this->assertSame($exchange->id, $in->category_id);
+
+        // The same file again adds nothing and keeps the link.
+        $again = $this->upload($user, 'revolut-all.csv', $file, $gbp);
+        $this->confirmInto($user, $again, $gbp)
+            ->assertSessionHas('success', 'Imported 0 new transactions (3 already there), and 0 into Revolut EUR, 0 into Revolut USD.');
+        $this->assertSame(6, BankTransaction::query()->count());
+        $this->assertSame($in->id, $out->refresh()->transfer_partner_id);
     }
 
     private function upload(User $user, string $name, string $contents, ?BankAccount $account = null): string

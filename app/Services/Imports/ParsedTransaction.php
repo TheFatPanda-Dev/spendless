@@ -22,5 +22,7 @@ final class ParsedTransaction
         public readonly ?string $sortKey = null,
         /** Stable identity when the bank gives no reference; defaults to date + amount + text. */
         public readonly ?string $fingerprint = null,
+        /** Rows sharing a key are the two sides of one move between accounts (a currency exchange). */
+        public readonly ?string $pairKey = null,
     ) {}
 }
