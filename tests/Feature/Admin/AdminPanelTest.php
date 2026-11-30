@@ -8,6 +8,7 @@ use App\Filament\Resources\BankConnections\Pages\ListBankConnections;
 use App\Filament\Resources\FailedJobs\Pages\ListFailedJobs;
 use App\Filament\Resources\SyncRuns\Pages\ListBankSyncRuns;
 use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Filament\Widgets\EmailNotificationsTable;
 use App\Filament\Widgets\SetupChecksTable;
 use App\Models\AppSetting;
 use App\Models\BankConnection;
@@ -58,6 +59,29 @@ class AdminPanelTest extends TestCase
 
         $records = Livewire::test(SetupChecksTable::class)->instance()->getTableRecords();
         $this->assertSame('ok', $records['cron']['status']);
+    }
+
+    public function test_admins_can_switch_each_automatic_email_off_and_on(): void
+    {
+        $this->actingAs($this->admin());
+        $this->assertTrue(AppSetting::emailEnabled(AppSetting::EMAIL_SUBSCRIPTION_REMINDERS));
+
+        Livewire::test(EmailNotificationsTable::class)
+            ->assertSee('Subscription end reminders')
+            ->assertSee('Bank access reminders')
+            ->call('updateTableColumnState', 'enabled', AppSetting::EMAIL_BANK_ACCESS_REMINDERS, false);
+
+        $this->assertFalse(AppSetting::emailEnabled(AppSetting::EMAIL_BANK_ACCESS_REMINDERS));
+        $this->assertTrue(AppSetting::emailEnabled(AppSetting::EMAIL_SUBSCRIPTION_REMINDERS));
+
+        $this->artisan('banking:send-access-reminders')
+            ->expectsOutput('Bank access reminders are switched off in the admin panel.')
+            ->assertSuccessful();
+
+        Livewire::test(EmailNotificationsTable::class)
+            ->call('updateTableColumnState', 'enabled', AppSetting::EMAIL_BANK_ACCESS_REMINDERS, true);
+
+        $this->assertTrue(AppSetting::emailEnabled(AppSetting::EMAIL_BANK_ACCESS_REMINDERS));
     }
 
     public function test_closing_sign_ups_blocks_email_and_oauth_registration(): void

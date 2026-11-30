@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BankTransaction;
 use App\Models\Subscription;
 use App\Services\Subscriptions\Subscriptions;
 use Illuminate\Http\RedirectResponse;
@@ -10,8 +11,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Expenses under the Subscriptions category, one entry per payee, with the start and
- * end dates the user keeps for each.
+ * Every expense under the Subscriptions category, each with the start and end dates
+ * the user keeps for it.
  */
 class SubscriptionController extends Controller
 {
@@ -23,30 +24,33 @@ class SubscriptionController extends Controller
         ]);
     }
 
-    public function update(Request $request, Subscriptions $subscriptions): RedirectResponse
+    public function update(Request $request, BankTransaction $bankTransaction, Subscriptions $subscriptions): RedirectResponse
     {
+        $user = $request->user();
+        abort_unless($subscriptions->isSubscription($user, $bankTransaction), 404);
+
         $validated = $request->validate([
-            'key' => ['required', 'string', 'max:255'],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
             'ongoing' => ['sometimes', 'boolean'],
         ]);
 
-        $user = $request->user();
-        abort_unless($subscriptions->exists($user, $validated['key']), 404);
+        $endsOn = $validated['ends_on'] ?? null;
+        $subscription = Subscription::query()->firstOrNew(['bank_transaction_id' => $bankTransaction->id], ['user_id' => $user->id]);
 
-        $firstPaidOn = $subscriptions->firstPaidOn($user, $validated['key']);
+        // A new end date deserves its own reminders.
+        if ($subscription->ends_on?->toDateString() !== $endsOn) {
+            $subscription->week_reminder_sent_at = null;
+            $subscription->three_day_reminder_sent_at = null;
+        }
 
-        Subscription::query()->updateOrCreate(
-            ['user_id' => $user->id, 'key' => $validated['key']],
-            [
-                // The first payment is the default: keep it unset so it follows the payments.
-                'starts_on' => $validated['starts_on'] === $firstPaidOn ? null : $validated['starts_on'],
-                'ends_on' => $validated['ends_on'] ?? null,
-                // An end date wins: a subscription can't be both ongoing and ending.
-                'ongoing' => ($validated['ends_on'] ?? null) === null && ($validated['ongoing'] ?? false),
-            ],
-        );
+        $subscription->fill([
+            // The payment day is the default: keep it unset so it follows the payment.
+            'starts_on' => $validated['starts_on'] === $bankTransaction->date->toDateString() ? null : $validated['starts_on'],
+            'ends_on' => $endsOn,
+            // An end date wins: a subscription can't be both ongoing and ending.
+            'ongoing' => $endsOn === null && ($validated['ongoing'] ?? false),
+        ])->save();
 
         return back()->with('success', 'Subscription saved.');
     }

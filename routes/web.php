@@ -61,7 +61,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('budgets/{budget}', [BudgetController::class, 'destroy'])->name('budgets.destroy');
 
     Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
-    Route::put('subscriptions', [SubscriptionController::class, 'update'])->name('subscriptions.update');
+    Route::put('subscriptions/{bankTransaction}', [SubscriptionController::class, 'update'])->name('subscriptions.update');
 
     Route::get('tags', [TagController::class, 'index'])->name('tags.index');
     Route::post('tags', [TagController::class, 'store'])->name('tags.store');

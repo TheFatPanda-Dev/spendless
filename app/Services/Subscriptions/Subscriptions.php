@@ -8,13 +8,13 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Reports\MonthlySpending;
 use App\Support\Categories\CategoryOptions;
-use App\Support\Text\SearchText;
 use Illuminate\Support\Collection;
 
 /**
- * A user's subscriptions: money out under the Subscriptions category (or one of its
- * subcategories), one entry per payee however many times it was paid. Each starts on
- * its first payment unless the user picked another start, and ends when the user says.
+ * A user's subscriptions: every expense under the Subscriptions category (or one of
+ * its subcategories) is its own subscription, since one seller can sell many different
+ * services. Each starts on the day it was paid unless the user picked another start,
+ * and ends when the user says.
  */
 class Subscriptions
 {
@@ -22,16 +22,15 @@ class Subscriptions
 
     /**
      * @return list<array{
-     *     key: string,
+     *     id: int,
      *     name: string,
+     *     detail: string|null,
      *     icon: string,
      *     color: string|null,
      *     category: string,
      *     amount: float,
      *     currency: string,
-     *     payments: int,
-     *     first_paid_on: string,
-     *     last_paid_on: string,
+     *     paid_on: string,
      *     starts_on: string,
      *     ends_on: string|null,
      *     ongoing: bool,
@@ -46,38 +45,35 @@ class Subscriptions
             return [];
         }
 
-        $saved = Subscription::query()->where('user_id', $user->id)->get()->keyBy('key');
+        $saved = Subscription::query()->where('user_id', $user->id)->get()->keyBy('bank_transaction_id');
         $today = now()->toDateString();
+        $mainColor = $categories->first(fn (Category $category): bool => $category->parent_id === null)?->color;
 
         return $this->payments($user, $categories->keys()->all())
-            ->groupBy(fn (BankTransaction $transaction): string => self::key($transaction))
-            ->reject(fn (Collection $payments, string $key): bool => $key === '')
-            ->map(function (Collection $payments, string $key) use ($categories, $saved, $today): array {
-                /** @var BankTransaction $latest */
-                $latest = $payments->sortByDesc(fn (BankTransaction $transaction): string => $transaction->date->toDateString().'-'.str_pad((string) $transaction->id, 12, '0', STR_PAD_LEFT))->first();
-                $first = $payments->min(fn (BankTransaction $transaction): string => $transaction->date->toDateString());
-                $category = $categories->get($latest->category_id);
-                $dates = $saved->get($key);
+            ->map(function (BankTransaction $transaction) use ($categories, $saved, $today, $mainColor): array {
+                $category = $categories->get($transaction->category_id);
+                $dates = $saved->get($transaction->id);
                 $endsOn = $dates?->ends_on?->toDateString();
+                $paidOn = $transaction->date->toDateString();
+                $name = self::label($transaction);
 
                 return [
-                    'key' => $key,
-                    'name' => self::displayName($latest),
+                    'id' => $transaction->id,
+                    'name' => $name,
+                    'detail' => self::detail($transaction, $name),
                     'icon' => (string) ($category?->icon ?: 'repeat'),
-                    'color' => CategoryOptions::tint($category?->color ?: $categories->first(fn (Category $c): bool => $c->parent_id === null)?->color),
+                    'color' => CategoryOptions::tint($category?->color ?: $mainColor),
                     'category' => (string) ($category?->name ?? self::CATEGORY_NAME),
-                    'amount' => round(abs((float) $latest->amount), 2),
-                    'currency' => strtoupper((string) ($latest->currency ?: 'EUR')),
-                    'payments' => $payments->count(),
-                    'first_paid_on' => $first,
-                    'last_paid_on' => $latest->date->toDateString(),
-                    'starts_on' => $dates?->starts_on?->toDateString() ?? $first,
+                    'amount' => round(abs((float) $transaction->amount), 2),
+                    'currency' => strtoupper((string) ($transaction->currency ?: 'EUR')),
+                    'paid_on' => $paidOn,
+                    'starts_on' => $dates?->starts_on?->toDateString() ?? $paidOn,
                     'ends_on' => $endsOn,
                     'ongoing' => $endsOn === null && (bool) $dates?->ongoing,
                     'ended' => $endsOn !== null && $endsOn < $today,
                 ];
             })
-            ->sortBy([['ended', 'asc'], ['name', 'asc']])
+            ->sortBy([['ended', 'asc'], ['paid_on', 'desc'], ['id', 'desc']])
             ->values()
             ->all();
     }
@@ -93,69 +89,33 @@ class Subscriptions
             return 0;
         }
 
-        $ended = Subscription::query()
+        $settled = Subscription::query()
             ->where('user_id', $user->id)
             ->where(fn ($query) => $query->whereNotNull('ends_on')->orWhere('ongoing', true))
-            ->pluck('key')
-            ->flip();
+            ->select('bank_transaction_id');
 
-        return $this->payments($user, $categories->keys()->all())
-            ->map(fn (BankTransaction $transaction): string => self::key($transaction))
-            ->unique()
-            ->reject(fn (string $key): bool => $key === '' || $ended->has($key))
+        return BankTransaction::query()
+            ->whereIn('bank_account_id', MonthlySpending::accountIds($user))
+            ->whereIn('category_id', $categories->keys()->all())
+            ->where('amount', '<', 0)
+            ->whereNotIn('id', $settled)
             ->count();
     }
 
     /**
-     * Whether this key belongs to one of the user's subscriptions.
+     * Whether this expense is one of the user's subscriptions.
      */
-    public function exists(User $user, string $key): bool
+    public function isSubscription(User $user, BankTransaction $transaction): bool
     {
-        $categories = $this->categories($user);
-
-        return $categories->isNotEmpty() && $this->payments($user, $categories->keys()->all())
-            ->contains(fn (BankTransaction $transaction): bool => self::key($transaction) === $key);
+        return (float) $transaction->amount < 0
+            && $this->categories($user)->has($transaction->category_id)
+            && in_array($transaction->bank_account_id, MonthlySpending::accountIds($user), true);
     }
 
     /**
-     * The first payment of the subscription with this key.
+     * Who was paid, as the bank wrote it.
      */
-    public function firstPaidOn(User $user, string $key): ?string
-    {
-        $categories = $this->categories($user);
-
-        if ($categories->isEmpty()) {
-            return null;
-        }
-
-        return $this->payments($user, $categories->keys()->all())
-            ->filter(fn (BankTransaction $transaction): bool => self::key($transaction) === $key)
-            ->min(fn (BankTransaction $transaction): string => $transaction->date->toDateString());
-    }
-
-    /**
-     * Who was paid, without the reference numbers banks add to each charge
-     * ("NETFLIX.COM 4471" and "Netflix.com 9012" are the same subscription).
-     */
-    public static function key(BankTransaction $transaction): string
-    {
-        $text = SearchText::normalize(self::label($transaction));
-
-        return (string) str($text)->replaceMatches('/\b\S*\d\S*\b/u', ' ')->squish()->limit(120, '');
-    }
-
-    /**
-     * The payee as the bank wrote it, minus the per-charge reference numbers.
-     */
-    private static function displayName(BankTransaction $transaction): string
-    {
-        $label = self::label($transaction);
-        $clean = (string) str($label)->replaceMatches('/(^|\s)\S*\d\S*(?=\s|$)/u', ' ')->squish();
-
-        return $clean !== '' ? $clean : $label;
-    }
-
-    private static function label(BankTransaction $transaction): string
+    public static function label(BankTransaction $transaction): string
     {
         foreach ([$transaction->merchant_name, $transaction->payee, $transaction->name] as $value) {
             if (is_string($value) && trim($value) !== '') {
@@ -163,7 +123,21 @@ class Subscriptions
             }
         }
 
-        return '';
+        return self::CATEGORY_NAME;
+    }
+
+    /**
+     * What was bought, when the bank says more than the payee ("Z2U" / "Spotify Premium 1 month").
+     */
+    private static function detail(BankTransaction $transaction, string $name): ?string
+    {
+        foreach ([$transaction->description, $transaction->name] as $value) {
+            if (is_string($value) && trim($value) !== '' && mb_strtolower(trim($value)) !== mb_strtolower($name)) {
+                return trim($value);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -202,6 +176,6 @@ class Subscriptions
             ->whereIn('bank_account_id', MonthlySpending::accountIds($user))
             ->whereIn('category_id', $categoryIds)
             ->where('amount', '<', 0)
-            ->get(['id', 'category_id', 'merchant_name', 'payee', 'name', 'amount', 'currency', 'date']);
+            ->get(['id', 'category_id', 'merchant_name', 'payee', 'name', 'description', 'amount', 'currency', 'date']);
     }
 }
