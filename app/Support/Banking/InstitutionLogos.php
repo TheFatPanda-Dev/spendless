@@ -111,9 +111,17 @@ class InstitutionLogos
             return $domain;
         }
 
-        $name = Str::lower(trim((string) preg_replace('/[\s.,]+(ltd|limited|plc|inc|llc|gmbh|ag|sa|d\.?d|d\.?o\.?o)\.?$/iu', '', trim((string) $institution))));
+        $name = Str::lower(self::cleanName($institution));
 
         return $name === '' ? null : $name;
+    }
+
+    /**
+     * A bank's name without its legal suffix: "Revolut Ltd." => "Revolut".
+     */
+    public static function cleanName(?string $institution): string
+    {
+        return trim((string) preg_replace('/[\s.,]+(ltd|limited|plc|inc|llc|gmbh)\.?$/iu', '', trim((string) $institution)));
     }
 
     /**

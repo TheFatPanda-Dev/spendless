@@ -286,6 +286,18 @@ class StatementImportTest extends TestCase
         $this->assertSame(1, $eur->transactions()->count());
     }
 
+    public function test_a_new_imported_wallet_reuses_the_bank_name_the_user_already_has(): void
+    {
+        $user = User::factory()->create();
+        app(CreateImportedAccount::class)($user, ['name' => 'Revolut - EUR', 'currency' => 'EUR', 'kind' => 'current', 'institution' => 'Revolut']);
+
+        $gbp = app(CreateImportedAccount::class)($user, ['name' => 'Revolut - GBP', 'currency' => 'GBP', 'kind' => 'current', 'institution' => 'Revolut Ltd.']);
+        $other = app(CreateImportedAccount::class)($user, ['name' => 'Monzo', 'currency' => 'GBP', 'kind' => 'current', 'institution' => 'Monzo Bank Limited']);
+
+        $this->assertSame('Revolut', $gbp->connection->institution_name);
+        $this->assertSame('Monzo Bank', $other->connection->institution_name);
+    }
+
     private function upload(User $user, string $name, string $contents, ?BankAccount $account = null): string
     {
         $response = $this->actingAs($user)->post(route('imports.store'), [
