@@ -133,7 +133,7 @@ export default function ImportPreview({
         );
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Wallets', href: '/wallets' },
+        { title: 'Overview', href: '/dashboard' },
         { title: 'Import statement', href: '/imports/new' },
         { title: 'Preview', href: `/imports/${token}` },
     ];

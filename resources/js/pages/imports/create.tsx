@@ -26,7 +26,7 @@ type Props = {
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Wallets', href: '/wallets' },
+    { title: 'Overview', href: '/dashboard' },
     { title: 'Import statement', href: '/imports/new' },
 ];
 

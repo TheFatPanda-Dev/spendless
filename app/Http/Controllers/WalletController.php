@@ -21,51 +21,6 @@ use Inertia\Response;
 
 class WalletController extends Controller
 {
-    public function index(Request $request): Response
-    {
-        Gate::authorize('viewAny', Wallet::class);
-
-        $wallets = $request->user()
-            ->wallets()
-            ->with(['bankConnections' => fn ($query) => $query
-                ->where('status', '!=', BankConnection::STATUS_PENDING)
-                ->withCount('accounts')
-                ->with(['accounts' => fn ($accounts) => $accounts->where('is_active', true)])])
-            ->latest()
-            ->get()
-            ->map(fn (Wallet $wallet): array => [
-                'id' => $wallet->id,
-                'name' => $wallet->name,
-                'type' => $wallet->type,
-                'currency' => $wallet->currency,
-                'last_synced_at' => $wallet->last_synced_at?->toIso8601String(),
-                'connections_count' => $wallet->bankConnections->count(),
-                // Clicking a wallet opens its transactions; settings live on wallets/show.
-                'first_account_id' => $wallet->bankConnections
-                    ->flatMap(fn (BankConnection $connection) => $connection->accounts)
-                    ->sortBy('id')
-                    ->first()?->id,
-                'accounts_count' => $wallet->bankConnections->sum('accounts_count'),
-                // What the wallet holds, per currency (money owed on cards is negative).
-                'balances' => $wallet->bankConnections
-                    ->flatMap(fn (BankConnection $connection) => $connection->accounts)
-                    ->groupBy(fn ($account): string => strtoupper((string) ($account->currency ?: $wallet->currency ?: 'EUR')))
-                    ->map(fn ($accounts, string $currency): array => [
-                        'currency' => $currency,
-                        'amount' => round((float) $accounts->sum(fn ($account): float => (float) (($account->balances_encrypted ?? [])['current'] ?? 0)), 2),
-                    ])
-                    ->values(),
-                'connections' => $wallet->bankConnections
-                    ->map(fn (BankConnection $connection): array => $connection->toStatusArray())
-                    ->values(),
-            ])
-            ->values();
-
-        return Inertia::render('wallets/index', [
-            'wallets' => $wallets,
-        ]);
-    }
-
     public function storeManual(
         StoreManualWalletRequest $request,
         CreateManualWallet $createManualWallet,

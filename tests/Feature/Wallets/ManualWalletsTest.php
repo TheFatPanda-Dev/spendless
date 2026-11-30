@@ -58,10 +58,10 @@ class ManualWalletsTest extends TestCase
                 ->where('wallet.connections.0.accounts.0.id', $account->id)
                 ->missing('wallet.connections.0.transactions'));
 
-        // The transactions live on the account page, which the wallet opens to.
+        // Wallets are listed on the Overview now; the old list URL lands there.
         $this->actingAs($user)
             ->get(route('wallets.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('wallets.0.first_account_id', $account->id));
+            ->assertRedirect('/dashboard');
 
         $this->actingAs($user)
             ->get(route('accounts.show', ['bankAccount' => $account, 'start_date' => $openingBalanceTransaction->date->startOfMonth()->toDateString(), 'end_date' => $openingBalanceTransaction->date->endOfMonth()->toDateString()]))

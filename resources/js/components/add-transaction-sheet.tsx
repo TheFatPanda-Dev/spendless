@@ -149,7 +149,7 @@ export function AddTransactionSheet({
                             asChild
                             className="h-12 w-full rounded-lg text-base"
                         >
-                            <Link href="/wallets">Go to wallets</Link>
+                            <Link href="/dashboard">Go to Overview</Link>
                         </Button>
                     </div>
                 ) : (

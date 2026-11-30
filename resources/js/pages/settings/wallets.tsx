@@ -1,9 +1,9 @@
 import { Head, router } from '@inertiajs/react';
-import Landmark from 'lucide-react/dist/esm/icons/landmark.js';
 import RefreshCw from 'lucide-react/dist/esm/icons/refresh-cw.js';
 import Trash2 from 'lucide-react/dist/esm/icons/trash-2.js';
 import { useMemo, useState } from 'react';
 import AddNewWalletMenu from '@/components/add-new-wallet-menu';
+import BankLogo from '@/components/bank-logo';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,7 @@ type Account = {
     official_name: string | null;
     institution_name: string | null;
     wallet_name: string | null;
+    institution_logo?: string | null;
     mask: string | null;
     currency: string | null;
     is_active: boolean;
@@ -226,7 +227,7 @@ export default function WalletSettings({
                             <Button
                                 type="button"
                                 variant="outline"
-                                className="border-border bg-white text-foreground shadow-sm hover:bg-muted"
+                                className="h-11 rounded-lg border-control/70 px-3.5 text-[15px]"
                                 onClick={() => {
                                     void startSyncAll();
                                 }}
@@ -234,8 +235,9 @@ export default function WalletSettings({
                             >
                                 <RefreshCw
                                     className={`size-4 ${isSyncing ? 'animate-spin' : ''}`}
+                                    strokeWidth={1.75}
                                 />
-                                Sync All
+                                Sync all
                             </Button>
 
                             <AddNewWalletMenu
@@ -378,42 +380,58 @@ export default function WalletSettings({
                                         className="space-y-3 rounded-lg border border-border bg-card/70 p-4"
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <div>
-                                                <p className="text-sm font-semibold text-foreground">
-                                                    {title}
-                                                </p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    <Landmark className="mr-1 inline size-3.5" />
-                                                    {account.institution_name ??
-                                                        'Institution'}
-                                                    {account.mask
-                                                        ? ` • **** ${account.mask}`
-                                                        : ''}
-                                                    {account.wallet_name
-                                                        ? ` • Wallet: ${account.wallet_name}`
-                                                        : ''}
+                                            <div className="flex min-w-0 items-center gap-3">
+                                                <BankLogo
+                                                    src={
+                                                        account.institution_logo
+                                                    }
+                                                    name={
+                                                        account.institution_name ??
+                                                        title
+                                                    }
+                                                    provider={
+                                                        account.connection
+                                                            ?.provider
+                                                    }
+                                                    className="size-10 rounded-xl"
+                                                />
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold text-foreground">
+                                                        {title}
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {account.institution_name ??
+                                                            'Institution'}
+                                                        {account.mask
+                                                            ? ` • **** ${account.mask}`
+                                                            : ''}
+                                                        {account.wallet_name
+                                                            ? ` • Wallet: ${account.wallet_name}`
+                                                            : ''}
+                                                        {account.connection
+                                                            ?.provider ===
+                                                            'enable_banking' &&
+                                                        account.connection
+                                                            .consent_valid_until
+                                                            ? ` • Access until ${formatDisplayDate(account.connection.consent_valid_until.slice(0, 10), number_locale.selected)}`
+                                                            : ''}
+                                                    </p>
                                                     {account.connection
-                                                        ?.provider ===
-                                                        'enable_banking' &&
-                                                    account.connection
-                                                        .consent_valid_until
-                                                        ? ` • Access until ${formatDisplayDate(account.connection.consent_valid_until.slice(0, 10), number_locale.selected)}`
-                                                        : ''}
-                                                </p>
-                                                {account.connection?.status ===
-                                                'needs_reauth' ? (
-                                                    <p className="mt-1 text-xs font-medium text-warning">
-                                                        Not syncing: reconnect
-                                                        this bank from the
-                                                        dashboard or Wallets
-                                                        page.
-                                                    </p>
-                                                ) : !account.is_active ? (
-                                                    <p className="mt-1 text-xs text-muted-foreground">
-                                                        No longer shared by the
-                                                        bank. History is kept.
-                                                    </p>
-                                                ) : null}
+                                                        ?.status ===
+                                                    'needs_reauth' ? (
+                                                        <p className="mt-1 text-xs font-medium text-warning">
+                                                            Not syncing:
+                                                            reconnect this bank
+                                                            from the Overview.
+                                                        </p>
+                                                    ) : !account.is_active ? (
+                                                        <p className="mt-1 text-xs text-muted-foreground">
+                                                            No longer shared by
+                                                            the bank. History is
+                                                            kept.
+                                                        </p>
+                                                    ) : null}
+                                                </div>
                                             </div>
                                         </div>
 

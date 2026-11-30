@@ -47,8 +47,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('wallets.add-account');
     Route::post('wallets/manual', [WalletController::class, 'storeManual'])
         ->name('wallets.manual.store');
+    // Wallets are listed on the Overview and managed in Settings; old links land on the Overview.
+    Route::redirect('wallets', '/dashboard')->name('wallets.index');
     Route::resource('wallets', WalletController::class)
-        ->only(['index', 'show', 'update']);
+        ->only(['show', 'update']);
     Route::get('accounts/{bankAccount}', [BankAccountController::class, 'show'])
         ->name('accounts.show');
     Route::post('accounts/{bankAccount}/manual-transactions', [BankAccountController::class, 'storeManualTransaction'])
