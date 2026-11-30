@@ -54,8 +54,8 @@ const PRIMARY: Destination[] = [
         title: 'Overview',
         href: '/dashboard',
         icon: LayoutGrid,
-        // Wallets and statement imports are reached from the Overview's wallet card.
-        matches: ['/wallets', '/accounts', '/imports'],
+        // Accounts and statement imports are reached from the Overview's wallet card.
+        matches: ['/accounts', '/imports'],
     },
     { title: 'Activity', href: '/activity', icon: TextAlignStart },
     { title: 'Budgets', href: '/budgets', icon: ChartPie },
