@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\BankConnection;
+use App\Services\Subscriptions\Subscriptions;
 use App\Support\Localization\NumberLocaleOptions;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -53,6 +54,8 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // Offer "Connect a UK bank" only when Plaid credentials are set.
             'plaid_enabled' => filled(config('services.plaid.client_id')) && filled(config('services.plaid.secret')),
+            // Subscriptions without an end date: a warning on the menu item.
+            'subscriptionsMissingEnd' => fn (): int => $request->user() === null ? 0 : app(Subscriptions::class)->missingEndDates($request->user()),
             // Banks whose access expired or is about to: shown as a "Reconnect" banner.
             'bankAlerts' => fn (): array => $request->user() === null ? [] : BankConnection::query()
                 ->where('user_id', $request->user()->id)
