@@ -1,7 +1,7 @@
 import Check from 'lucide-react/dist/esm/icons/check.js';
 import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.js';
 import Search from 'lucide-react/dist/esm/icons/search.js';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { IconTile } from '@/components/kit';
 import {
@@ -49,6 +49,23 @@ export function CategoryOptionList({
 }) {
     const [query, setQuery] = useState('');
     const needle = query.trim().toLowerCase();
+    const listRef = useRef<HTMLDivElement>(null);
+
+    // Open on the current choice: scroll the list (not the page) so it shows mid-list.
+    useEffect(() => {
+        const list = listRef.current;
+        const selected = list?.querySelector<HTMLElement>(
+            '[aria-pressed="true"]',
+        );
+
+        if (list && selected) {
+            list.scrollTop =
+                selected.offsetTop -
+                list.clientHeight / 2 +
+                selected.offsetHeight / 2;
+        }
+        // Only when the list opens; later picks are already in view.
+    }, []);
     const filtered = useMemo(
         () =>
             groups.map((group) => ({
@@ -116,7 +133,10 @@ export function CategoryOptionList({
                     className="h-11 w-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
                 />
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
+            <div
+                ref={listRef}
+                className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5"
+            >
                 {clearLabel && needle === ''
                     ? row(
                           'clear',

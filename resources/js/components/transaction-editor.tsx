@@ -129,6 +129,15 @@ export function TransactionEditor({
             ),
         [categories, categoryId],
     );
+    const selectedCategory = useMemo(
+        () =>
+            [
+                ...categories.expense,
+                ...categories.income,
+                ...(categories.transfer ?? []),
+            ].find((option) => option.id === categoryId) ?? null,
+        [categories, categoryId],
+    );
     const otherAccounts = transferAccounts.filter(
         (account) => account.id !== transaction.account_id,
     );
@@ -187,8 +196,13 @@ export function TransactionEditor({
     return (
         <div className="grid gap-5 rounded-2xl border border-border bg-background p-4 tablet:p-5 desk:grid-cols-2">
             <div className="grid content-start gap-2">
-                <span className="text-[15px] text-muted-foreground">
+                <span className="flex items-baseline justify-between gap-3 text-[15px] text-muted-foreground">
                     Category
+                    {selectedCategory ? (
+                        <span className="truncate text-foreground">
+                            {selectedCategory.path.replaceAll(' / ', ' › ')}
+                        </span>
+                    ) : null}
                 </span>
                 <CategoryList
                     options={categories}
