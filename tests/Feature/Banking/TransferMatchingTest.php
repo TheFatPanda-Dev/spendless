@@ -277,6 +277,7 @@ class TransferMatchingTest extends TestCase
                 ->has('transferAccounts', 2)
                 ->where('transactions', fn ($transactions) => collect($transactions)
                     ->contains(fn ($row) => (float) $row['amount'] === -500.0
+                        && $row['institution'] === 'Barclays'
                         && $row['transfer_account'] === 'Nationwide'
                         && $row['transfer_partner']['account'] === 'Nationwide')));
     }

@@ -17,6 +17,9 @@ export type EditableTransaction = {
     account_id: number;
     name: string | null;
     merchant_name: string | null;
+    /** The account it's on and its bank, shown at the top of the editor. */
+    account?: string | null;
+    institution?: string | null;
     category_id: number | null;
     category_type: 'expense' | 'income' | 'transfer';
     amount: number;
@@ -142,6 +145,16 @@ export function TransactionEditor({
         (account) => account.id !== transaction.account_id,
     );
     const incoming = transaction.amount > 0;
+    const accountLabel = [transaction.institution, transaction.account]
+        .filter(
+            (part, index, parts): part is string =>
+                !!part &&
+                // "Revolut · Revolut": say it once.
+                parts.findIndex(
+                    (other) => other?.toLowerCase() === part.toLowerCase(),
+                ) === index,
+        )
+        .join(' · ');
     const transferChanged =
         isTransfer && transferAccountId !== initialTransferAccount;
     const colorMap = useMemo(
@@ -195,6 +208,16 @@ export function TransactionEditor({
 
     return (
         <div className="grid gap-5 rounded-2xl border border-border bg-background p-4 tablet:p-5 desk:grid-cols-2">
+            {accountLabel ? (
+                <p className="flex min-w-0 items-baseline gap-2 text-[15px] desk:col-span-2">
+                    <span className="shrink-0 text-muted-foreground">
+                        {incoming ? 'Into' : 'From'}
+                    </span>
+                    <span className="truncate font-medium text-foreground">
+                        {accountLabel}
+                    </span>
+                </p>
+            ) : null}
             <div className="grid content-start gap-2">
                 <span className="flex items-baseline justify-between gap-3 text-[15px] text-muted-foreground">
                     Category

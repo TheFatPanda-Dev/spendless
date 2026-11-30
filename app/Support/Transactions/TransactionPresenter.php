@@ -57,6 +57,8 @@ class TransactionPresenter
             'id' => $transaction->id,
             'account_id' => $transaction->bank_account_id,
             'account' => $account !== null ? ($account->display_name ?: $account->name) : null,
+            // The bank, so the editor can say "Barclays · Current account".
+            'institution' => $account?->connection?->institution_name,
             'name' => $transaction->name,
             'merchant_name' => $transaction->merchant_name,
             'counterparty' => $transaction->payee,
