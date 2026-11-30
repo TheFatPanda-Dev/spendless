@@ -74,6 +74,8 @@ class ResolveBankTransactionCategory
             ['keywords' => ['pet', 'pets', 'pets at home', 'fressnapf', 'veterinar', 'veterinarska', 'vet', 'vets'], 'preferred' => ['Pets', 'Family & Dependents']],
             ['keywords' => ['udemy', 'coursera', 'tuition', 'course', 'tecaj', 'tečaj', 'school', 'sola', 'šola', 'fakulteta', 'university', 'college', 'skillshare', 'duolingo'], 'preferred' => ['Courses', 'Education']],
             ['keywords' => ['textbook', 'school supplies', 'papirnica', 'stationery', 'ryman'], 'preferred' => ['Books & Supplies', 'Education']],
+            // Paying into a pension is spending from the current account's point of view.
+            ['keywords' => ['pensionbee', 'pension', 'pokojninsko', 'pokojninska', 'zpiz', 'sipp', 'retirement'], 'preferred' => ['Pension & Retirement Contributions']],
             ['keywords' => ['credit card', 'kreditna kartica', 'card repayment', 'amex', 'american express', 'barclaycard'], 'preferred' => ['Credit Card', 'Debt Repayment']],
             ['keywords' => ['loan', 'kredit', 'obrok kredita', 'posojilo', 'klarna', 'paypal credit', 'zopa'], 'preferred' => ['Loans', 'Debt Repayment']],
             ['keywords' => ['fee', 'fees', 'provizija', 'nadomestilo', 'bank charge', 'bank charges', 'account fee', 'vodenje racuna', 'vodenje računa', 'monthly fee', 'overdraft', 'commission', 'stroski vodenja', 'stroški vodenja'], 'preferred' => ['Bank Fees', 'Other']],
@@ -105,7 +107,7 @@ class ResolveBankTransactionCategory
      */
     private const TRANSFER_RULES = [
         ['keywords' => ['exchanged to', 'exchanged from'], 'preferred' => ['Currency Exchange', 'Transfers']],
-        ['keywords' => ['interactive brokers', 'pensionbee', 'al rayan', 'trading 212', 'trading212', 'vanguard'], 'preferred' => ['Investments & Savings', 'Transfers']],
+        ['keywords' => ['interactive brokers', 'al rayan', 'trading 212', 'trading212', 'vanguard'], 'preferred' => ['Investments & Savings', 'Transfers']],
     ];
 
     /**

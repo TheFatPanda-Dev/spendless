@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Actions\Transactions;
 
+use App\Actions\Categories\CreateDefaultMainCategories;
 use App\Actions\Transactions\ResolveBankTransactionCategory;
 use App\Models\BankTransaction;
 use App\Models\Category;
@@ -79,5 +80,22 @@ class ResolveBankTransactionCategoryTest extends TestCase
 
         $this->assertInstanceOf(Category::class, $resolvedCategory);
         $this->assertSame($other->id, $resolvedCategory->id);
+    }
+
+    public function test_a_payment_into_a_pension_is_a_pension_contribution_expense(): void
+    {
+        $user = User::factory()->create();
+        app(CreateDefaultMainCategories::class)->handle($user);
+
+        $transaction = new BankTransaction([
+            'merchant_name' => null,
+            'name' => 'PENSIONBEE DDCLEAR',
+            'amount' => -100,
+        ]);
+
+        $resolvedCategory = app(ResolveBankTransactionCategory::class)($transaction, $user);
+
+        $this->assertSame('Pension & Retirement Contributions', $resolvedCategory?->name);
+        $this->assertSame('expense', $resolvedCategory?->type);
     }
 }

@@ -25,6 +25,7 @@ class CreateDefaultMainCategories
             ['name' => 'Debt Repayment', 'icon' => 'receipt-text', 'color' => 'red'],
             ['name' => 'Savings & Goals', 'icon' => 'piggy-bank', 'color' => 'lime'],
             ['name' => 'Investments', 'icon' => 'chart-candlestick', 'color' => 'teal'],
+            ['name' => 'Pension & Retirement Contributions', 'icon' => 'piggy-bank', 'color' => 'violet'],
             ['name' => 'Education', 'icon' => 'graduation-cap', 'color' => 'blue'],
             ['name' => 'Family & Dependents', 'icon' => 'users', 'color' => 'coral'],
             ['name' => 'Gifts & Occasions', 'icon' => 'gift', 'color' => 'plum'],

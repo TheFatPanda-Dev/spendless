@@ -31,6 +31,7 @@ class RegistrationTest extends TestCase
                 'Debt Repayment',
                 'Savings & Goals',
                 'Investments',
+                'Pension & Retirement Contributions',
                 'Education',
                 'Family & Dependents',
                 'Gifts & Occasions',
