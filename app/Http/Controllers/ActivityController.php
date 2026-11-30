@@ -32,7 +32,7 @@ class ActivityController extends Controller
             ->whereIn('bank_connection_id', $user->bankConnections()
                 ->where('status', '!=', BankConnection::STATUS_PENDING)
                 ->select('id'))
-            ->with('connection:id,provider')
+            ->with('connection:id,provider,institution_name')
             ->orderByRaw("COALESCE(display_name, name, '') asc")
             ->get()
             ->keyBy('id');
