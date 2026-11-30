@@ -66,7 +66,8 @@ class DashboardController extends Controller
 
         $recent = BankTransaction::query()
             ->whereIn('bank_account_id', $accounts->modelKeys())
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $to->toDateString())
             ->where('external_uid', 'not like', 'manual-opening-balance-%')
             ->with('tags:id')
             ->latest('date')

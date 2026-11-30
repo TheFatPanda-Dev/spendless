@@ -69,7 +69,8 @@ class MonthlySpending
 
         $transactions = BankTransaction::query()
             ->whereIn('bank_account_id', self::accountIds($user))
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $to->toDateString())
             // Opening balances set up a wallet; they are not income.
             ->where('external_uid', 'not like', 'manual-opening-balance-%')
             ->get(['id', 'category_id', 'amount', 'currency', 'merchant_name', 'payee', 'name', 'description']);
