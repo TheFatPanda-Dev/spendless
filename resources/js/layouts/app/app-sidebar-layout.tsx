@@ -208,10 +208,11 @@ function Rail({ compact }: { compact: boolean }) {
     return (
         <aside
             className={cn(
-                'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar tablet:flex',
+                'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar',
+                // Narrow rail on tablets, full one from desk up: never both.
                 compact
-                    ? 'w-[92px] px-2 py-5 desk:hidden'
-                    : 'hidden w-[230px] px-4 py-7 desk:flex',
+                    ? 'w-[92px] px-2 py-5 tablet:flex desk:hidden'
+                    : 'w-[230px] px-4 py-7 desk:flex',
             )}
         >
             <Link
