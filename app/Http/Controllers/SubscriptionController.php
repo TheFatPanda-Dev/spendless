@@ -29,6 +29,7 @@ class SubscriptionController extends Controller
             'key' => ['required', 'string', 'max:255'],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
+            'ongoing' => ['sometimes', 'boolean'],
         ]);
 
         $user = $request->user();
@@ -42,6 +43,8 @@ class SubscriptionController extends Controller
                 // The first payment is the default: keep it unset so it follows the payments.
                 'starts_on' => $validated['starts_on'] === $firstPaidOn ? null : $validated['starts_on'],
                 'ends_on' => $validated['ends_on'] ?? null,
+                // An end date wins: a subscription can't be both ongoing and ending.
+                'ongoing' => ($validated['ends_on'] ?? null) === null && ($validated['ongoing'] ?? false),
             ],
         );
 

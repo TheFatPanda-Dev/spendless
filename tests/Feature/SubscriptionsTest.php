@@ -104,6 +104,38 @@ class SubscriptionsTest extends TestCase
                 ->where('subscriptionsMissingEnd', 1));
     }
 
+    public function test_marking_a_subscription_ongoing_clears_the_menu_warning(): void
+    {
+        [$user, $account] = $this->owner();
+        [, $streaming] = $this->subscriptionCategories($user);
+        $this->transaction($account, 'Netflix', -12.99, $streaming, '2026-09-03');
+        $this->transaction($account, 'Spotify', -10.99, $streaming, '2026-06-20');
+
+        $this->actingAs($user)->put(route('subscriptions.update'), [
+            'key' => 'netflix',
+            'starts_on' => '2026-09-03',
+            'ends_on' => null,
+            'ongoing' => true,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($user)->get(route('subscriptions.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('subscriptions.0.name', 'Netflix')
+                ->where('subscriptions.0.ongoing', true)
+                ->where('subscriptions.1.ongoing', false)
+                ->where('subscriptionsMissingEnd', 1));
+
+        // An end date wins over ongoing.
+        $this->actingAs($user)->put(route('subscriptions.update'), [
+            'key' => 'netflix',
+            'starts_on' => '2026-09-03',
+            'ends_on' => '2027-01-31',
+            'ongoing' => true,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertFalse(Subscription::query()->where('key', 'netflix')->sole()->ongoing);
+    }
+
     public function test_only_my_own_subscriptions_can_be_changed(): void
     {
         [$user, $account] = $this->owner();

@@ -34,6 +34,7 @@ class Subscriptions
      *     last_paid_on: string,
      *     starts_on: string,
      *     ends_on: string|null,
+     *     ongoing: bool,
      *     ended: bool,
      * }>
      */
@@ -72,6 +73,7 @@ class Subscriptions
                     'last_paid_on' => $latest->date->toDateString(),
                     'starts_on' => $dates?->starts_on?->toDateString() ?? $first,
                     'ends_on' => $endsOn,
+                    'ongoing' => $endsOn === null && (bool) $dates?->ongoing,
                     'ended' => $endsOn !== null && $endsOn < $today,
                 ];
             })
@@ -81,7 +83,7 @@ class Subscriptions
     }
 
     /**
-     * How many subscriptions have no end date yet (the menu's warning).
+     * How many subscriptions have no end date yet and aren't marked ongoing (the menu's warning).
      */
     public function missingEndDates(User $user): int
     {
@@ -93,7 +95,7 @@ class Subscriptions
 
         $ended = Subscription::query()
             ->where('user_id', $user->id)
-            ->whereNotNull('ends_on')
+            ->where(fn ($query) => $query->whereNotNull('ends_on')->orWhere('ongoing', true))
             ->pluck('key')
             ->flip();
 

@@ -18,6 +18,8 @@ return new class extends Migration
             $table->string('key');
             $table->date('starts_on')->nullable();
             $table->date('ends_on')->nullable();
+            // Runs until cancelled: no end date expected, so no warning.
+            $table->boolean('ongoing')->default(false);
             $table->timestamps();
 
             $table->unique(['user_id', 'key']);

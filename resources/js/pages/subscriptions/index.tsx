@@ -23,6 +23,7 @@ type Subscription = {
     last_paid_on: string;
     starts_on: string;
     ends_on: string | null;
+    ongoing: boolean;
     ended: boolean;
 };
 
@@ -45,6 +46,7 @@ function DatesForm({
         key: subscription.key,
         starts_on: subscription.starts_on,
         ends_on: subscription.ends_on ?? '',
+        ongoing: subscription.ongoing,
     });
     const id = `subscription-${subscription.key.replace(/\s+/g, '-')}`;
 
@@ -52,7 +54,7 @@ function DatesForm({
         event.preventDefault();
         form.transform((data) => ({
             ...data,
-            ends_on: data.ends_on === '' ? null : data.ends_on,
+            ends_on: data.ongoing || data.ends_on === '' ? null : data.ends_on,
         }));
         form.put('/subscriptions', {
             preserveScroll: true,
@@ -63,7 +65,7 @@ function DatesForm({
     return (
         <form
             onSubmit={submit}
-            className="mt-4 grid gap-3 tablet:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] tablet:items-end"
+            className="mt-4 grid gap-3 tablet:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto_auto] tablet:items-end"
         >
             <div>
                 <label
@@ -95,14 +97,26 @@ function DatesForm({
                     id={`${id}-end`}
                     type="date"
                     min={form.data.starts_on || undefined}
-                    value={form.data.ends_on}
+                    value={form.data.ongoing ? '' : form.data.ends_on}
+                    disabled={form.data.ongoing}
                     onChange={(event) =>
                         form.setData('ends_on', event.target.value)
                     }
-                    className={fieldClasses}
+                    className={cn(fieldClasses, 'disabled:opacity-50')}
                 />
                 <InputError message={form.errors.ends_on} className="mt-2" />
             </div>
+            <label className="flex h-12 items-center gap-2.5 text-[15px] text-foreground tablet:order-none">
+                <input
+                    type="checkbox"
+                    checked={form.data.ongoing}
+                    onChange={(event) =>
+                        form.setData('ongoing', event.target.checked)
+                    }
+                    className="size-5 accent-primary"
+                />
+                Ongoing, no end date
+            </label>
             <Button
                 type="submit"
                 disabled={form.processing || form.data.starts_on === ''}
@@ -125,7 +139,7 @@ function DatesForm({
 function SubscriptionRow({ subscription }: { subscription: Subscription }) {
     const locale = useLocale();
     const [editing, setEditing] = useState(false);
-    const missingEnd = subscription.ends_on === null;
+    const missingEnd = subscription.ends_on === null && !subscription.ongoing;
 
     return (
         <li className="py-4">
@@ -143,7 +157,9 @@ function SubscriptionRow({ subscription }: { subscription: Subscription }) {
                     <p className="mt-0.5 text-sm text-muted-foreground">
                         Started {formatDay(subscription.starts_on, locale)}
                         {' · '}
-                        {missingEnd ? (
+                        {subscription.ongoing ? (
+                            'Ongoing'
+                        ) : missingEnd ? (
                             <span className="inline-flex items-center gap-1 text-warning-foreground">
                                 <CircleAlert
                                     className="size-3.5"
@@ -207,7 +223,8 @@ export default function SubscriptionsIndex({
     const active = subscriptions.filter((subscription) => !subscription.ended);
     const ended = subscriptions.filter((subscription) => subscription.ended);
     const missing = subscriptions.filter(
-        (subscription) => subscription.ends_on === null,
+        (subscription) =>
+            subscription.ends_on === null && !subscription.ongoing,
     ).length;
 
     return (
@@ -216,7 +233,7 @@ export default function SubscriptionsIndex({
 
             <PageHeader
                 title="Subscriptions"
-                description={`Expenses filed under ${categoryName}, one entry per payee. Each starts on its first payment; add the date it ends.`}
+                description={`Expenses filed under ${categoryName}, one entry per payee. Each starts on its first payment; add the date it ends, or mark it ongoing.`}
             />
 
             <div className="space-y-5 desk:space-y-6">
