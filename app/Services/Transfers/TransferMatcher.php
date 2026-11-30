@@ -10,6 +10,7 @@ use App\Models\TransferMatch;
 use App\Models\User;
 use App\Services\Currency\FreeCurrencyApi;
 use App\Services\Reports\MonthlySpending;
+use App\Support\Banking\InstitutionLogos;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -471,9 +472,9 @@ class TransferMatcher
             return true;
         }
 
-        $firstBank = mb_strtolower(trim((string) $first->connection?->institution_name));
+        $firstBank = InstitutionLogos::bankKey($first->connection?->institution_name);
 
-        return $firstBank !== '' && $firstBank === mb_strtolower(trim((string) $second->connection?->institution_name));
+        return $firstBank !== null && $firstBank === InstitutionLogos::bankKey($second->connection?->institution_name);
     }
 
     private function daysApart(BankTransaction $first, BankTransaction $second): int

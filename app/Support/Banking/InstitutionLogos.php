@@ -101,6 +101,30 @@ class InstitutionLogos
     }
 
     /**
+     * The same bank however its name was typed: "Revolut" and "Revolut Ltd." match.
+     */
+    public static function bankKey(?string $institution, ?string $provider = null): ?string
+    {
+        $domain = self::domainFor($institution, $provider);
+
+        if ($domain !== null) {
+            return $domain;
+        }
+
+        $name = Str::lower(self::cleanName($institution));
+
+        return $name === '' ? null : $name;
+    }
+
+    /**
+     * A bank's name without its legal suffix: "Revolut Ltd." => "Revolut".
+     */
+    public static function cleanName(?string $institution): string
+    {
+        return trim((string) preg_replace('/[\s.,]+(ltd|limited|plc|inc|llc|gmbh)\.?$/iu', '', trim((string) $institution)));
+    }
+
+    /**
      * The stored logo's address for this institution, or null when there is none yet.
      */
     public static function url(?string $institution, ?string $provider = null): ?string

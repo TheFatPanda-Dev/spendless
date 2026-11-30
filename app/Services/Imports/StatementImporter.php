@@ -222,8 +222,9 @@ class StatementImporter
         $knownAsOf = isset($balances['as_of']) ? (string) $balances['as_of'] : null;
 
         if ($statement->closingBalance !== null && $statement->balanceDate !== null) {
-            // Never let an older statement roll the balance back.
-            if ($knownAsOf === null || $statement->balanceDate >= $knownAsOf) {
+            // Never let an older statement roll the balance back. A currency's part of a
+            // file is as new as the file, even when that currency's last row is older.
+            if ($knownAsOf === null || max($statement->balanceDate, $statement->fileDateTo ?? '') >= $knownAsOf) {
                 $balances = [
                     'current' => $statement->closingBalance,
                     'available' => $statement->availableBalance ?? $statement->closingBalance,

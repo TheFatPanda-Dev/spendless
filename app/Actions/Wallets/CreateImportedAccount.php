@@ -6,6 +6,7 @@ use App\Models\BankAccount;
 use App\Models\BankConnection;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Support\Banking\InstitutionLogos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -22,7 +23,7 @@ class CreateImportedAccount
     public function __invoke(User $user, array $attributes): BankAccount
     {
         return DB::transaction(function () use ($user, $attributes): BankAccount {
-            $institution = $attributes['institution'] ?: $attributes['name'];
+            $institution = $this->institution($user, (string) ($attributes['institution'] ?: $attributes['name']));
 
             $wallet = Wallet::query()->create([
                 'user_id' => $user->id,
@@ -55,5 +56,21 @@ class CreateImportedAccount
                 'is_active' => true,
             ]);
         });
+    }
+
+    /**
+     * The name an imported wallet of the same bank already uses ("Revolut", not
+     * "Revolut Ltd."), so the user's accounts at one bank stay together.
+     */
+    private function institution(User $user, string $typed): string
+    {
+        $key = InstitutionLogos::bankKey($typed);
+
+        $existing = $user->bankConnections()
+            ->where('provider', BankConnection::PROVIDER_IMPORT)
+            ->pluck('institution_name')
+            ->first(fn (?string $name): bool => $name !== null && $key !== null && InstitutionLogos::bankKey($name) === $key);
+
+        return $existing ?? (InstitutionLogos::cleanName($typed) ?: $typed);
     }
 }

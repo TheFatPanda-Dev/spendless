@@ -267,6 +267,37 @@ class StatementImportTest extends TestCase
         $this->assertSame($in->id, $out->refresh()->transfer_partner_id);
     }
 
+    public function test_reimporting_a_multi_currency_file_corrects_balances_copied_from_another_currency(): void
+    {
+        $user = User::factory()->create();
+        $header = "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n";
+        // Before the split, every wallet got the file's latest balance (here the GBP one).
+        $eur = app(CreateImportedAccount::class)($user, ['name' => 'Revolut - EUR', 'currency' => 'EUR', 'kind' => 'current', 'institution' => 'Revolut']);
+        $eur->forceFill(['balances_encrypted' => ['current' => 59.5, 'available' => 59.5, 'as_of' => '2026-10-05']])->save();
+        $gbp = app(CreateImportedAccount::class)($user, ['name' => 'Revolut - GBP', 'currency' => 'GBP', 'kind' => 'current', 'institution' => 'Revolut Ltd.']);
+        $gbp->forceFill(['balances_encrypted' => ['current' => 59.5, 'available' => 59.5, 'as_of' => '2026-10-05']])->save();
+
+        $this->confirmInto($user, $this->upload($user, 'revolut-all.csv', $header
+            ."CARD_PAYMENT,Current,2026-10-02 12:00:00,2026-10-03 08:00:00,Cafe Paris,-15.00,0.00,EUR,COMPLETED,360.72\n"
+            ."CARD_PAYMENT,Current,2026-10-05 12:00:00,2026-10-05 13:00:00,Tesco,-10.00,0.00,GBP,COMPLETED,59.50\n", $gbp), $gbp);
+
+        $this->assertSame(360.72, (float) $eur->fresh()->balances_encrypted['current'], '"Revolut Ltd." and "Revolut" are the same bank');
+        $this->assertSame(59.5, (float) $gbp->fresh()->balances_encrypted['current']);
+        $this->assertSame(1, $eur->transactions()->count());
+    }
+
+    public function test_a_new_imported_wallet_reuses_the_bank_name_the_user_already_has(): void
+    {
+        $user = User::factory()->create();
+        app(CreateImportedAccount::class)($user, ['name' => 'Revolut - EUR', 'currency' => 'EUR', 'kind' => 'current', 'institution' => 'Revolut']);
+
+        $gbp = app(CreateImportedAccount::class)($user, ['name' => 'Revolut - GBP', 'currency' => 'GBP', 'kind' => 'current', 'institution' => 'Revolut Ltd.']);
+        $other = app(CreateImportedAccount::class)($user, ['name' => 'Monzo', 'currency' => 'GBP', 'kind' => 'current', 'institution' => 'Monzo Bank Limited']);
+
+        $this->assertSame('Revolut', $gbp->connection->institution_name);
+        $this->assertSame('Monzo Bank', $other->connection->institution_name);
+    }
+
     private function upload(User $user, string $name, string $contents, ?BankAccount $account = null): string
     {
         $response = $this->actingAs($user)->post(route('imports.store'), [

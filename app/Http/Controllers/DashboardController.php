@@ -7,6 +7,7 @@ use App\Models\BankAccount;
 use App\Models\BankConnection;
 use App\Models\BankTransaction;
 use App\Services\Reports\MonthlySpending;
+use App\Support\Banking\InstitutionLogos;
 use App\Support\Transactions\TransactionPresenter;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -49,6 +50,7 @@ class DashboardController extends Controller
                 'wallet_id' => $account->connection?->wallet_id,
                 'name' => (string) ($account->display_name ?: $account->name ?: 'Account'),
                 'institution' => $account->connection?->institution_name,
+                'bank_key' => InstitutionLogos::bankKey($account->connection?->institution_name, $account->connection?->provider),
                 'logo' => $account->connection?->logoUrl(),
                 'provider' => $account->connection?->provider,
                 'status' => $account->connection?->status,
