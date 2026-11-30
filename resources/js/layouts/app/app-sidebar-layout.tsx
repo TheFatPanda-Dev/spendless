@@ -101,11 +101,20 @@ function useNeedsAttention(): (destination: Destination) => string | null {
             : null;
 }
 
-/** A small exclamation mark on a menu icon. */
-function AttentionBadge({ label }: { label: string }) {
+/** A small orange exclamation mark after a menu label. */
+function AttentionBadge({
+    label,
+    className,
+}: {
+    label: string;
+    className?: string;
+}) {
     return (
         <span
-            className="absolute -top-1 -right-1.5 flex size-[15px] items-center justify-center rounded-full bg-warning text-[11px] leading-none font-bold text-white ring-2 ring-sidebar"
+            className={cn(
+                'inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs leading-none font-bold text-white dark:bg-orange-400 dark:text-black',
+                className,
+            )}
             title={label}
         >
             <span aria-hidden>!</span>
@@ -150,10 +159,23 @@ function RailLink({
         <>
             <span className="relative shrink-0">
                 <Icon className="size-[22px]" strokeWidth={1.75} />
-                {attention ? <AttentionBadge label={attention} /> : null}
+                {attention && compact ? (
+                    <AttentionBadge
+                        label={attention}
+                        className="absolute -top-1.5 -right-2.5 size-4 text-[11px]"
+                    />
+                ) : null}
             </span>
-            <span className={compact ? 'leading-none' : undefined}>
+            <span
+                className={cn(
+                    'inline-flex items-center gap-1.5',
+                    compact && 'leading-none',
+                )}
+            >
                 {destination.title}
+                {attention && !compact ? (
+                    <AttentionBadge label={attention} />
+                ) : null}
             </span>
         </>
     );
@@ -299,24 +321,20 @@ function PhoneTabs() {
                                 : 'text-muted-foreground',
                         )}
                     >
-                        <span className="relative">
-                            <Ellipsis
-                                className="size-[22px]"
-                                strokeWidth={1.75}
-                            />
-                            {moreAttention ? (
-                                <AttentionBadge label={moreAttention} />
-                            ) : null}
-                        </span>
+                        <Ellipsis className="size-[22px]" strokeWidth={1.75} />
                     </span>
                     <span
-                        className={
+                        className={cn(
+                            'inline-flex items-center gap-1',
                             moreActive
                                 ? 'font-medium text-accent-foreground'
-                                : 'text-muted-foreground'
-                        }
+                                : 'text-muted-foreground',
+                        )}
                     >
                         More
+                        {moreAttention ? (
+                            <AttentionBadge label={moreAttention} />
+                        ) : null}
                     </span>
                 </button>
             </nav>
