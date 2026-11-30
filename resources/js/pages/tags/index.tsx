@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
+import SettingsLayout from '@/layouts/settings/layout';
 import { buildDashboardHref, formatDisplayDate } from '@/lib/date-filters';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
@@ -719,12 +720,13 @@ export default function TagsIndex({ period, tags, accounts, colors }: Props) {
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: buildDashboardHref(dashboard()) },
-        { title: 'Tags', href: '/tags' },
+        { title: 'Settings', href: '/settings/profile' },
+        { title: 'Tags', href: '/settings/tags' },
     ];
 
     const changePeriod = (value: Period): void => {
         router.get(
-            '/tags',
+            '/settings/tags',
             { period: value },
             { preserveScroll: true, preserveState: true, replace: true },
         );
@@ -734,66 +736,68 @@ export default function TagsIndex({ period, tags, accounts, colors }: Props) {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Tags" />
 
-            <div className="mx-auto w-full max-w-5xl space-y-6">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                    <Heading
-                        variant="page"
-                        title="Tags"
-                        description="Tags say which car, flat or project a payment was for; categories still say what it was. Tag a transaction from its account page, or let rules do it."
-                    />
-                    <div
-                        className="grid w-full grid-cols-4 rounded-lg border border-border bg-card p-0.5 sm:inline-flex sm:w-auto"
-                        role="group"
-                        aria-label="Period"
-                    >
-                        {PERIODS.map((item) => (
-                            <button
-                                key={item.value}
-                                type="button"
-                                aria-pressed={period === item.value}
-                                onClick={() => changePeriod(item.value)}
-                                className={`rounded-md px-2 py-1.5 text-xs whitespace-nowrap transition sm:px-3 sm:text-sm ${
-                                    period === item.value
-                                        ? 'bg-brand text-white shadow-sm'
-                                        : 'text-muted-foreground hover:text-foreground'
-                                }`}
-                            >
-                                {item.label}
-                            </button>
-                        ))}
+            <SettingsLayout>
+                <div className="w-full space-y-6">
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                        <Heading
+                            variant="default"
+                            title="Tags"
+                            description="Tags say which car, flat or project a payment was for; categories still say what it was. Tag a transaction from its account page, or let rules do it."
+                        />
+                        <div
+                            className="grid w-full grid-cols-4 rounded-lg border border-border bg-card p-0.5 sm:inline-flex sm:w-auto"
+                            role="group"
+                            aria-label="Period"
+                        >
+                            {PERIODS.map((item) => (
+                                <button
+                                    key={item.value}
+                                    type="button"
+                                    aria-pressed={period === item.value}
+                                    onClick={() => changePeriod(item.value)}
+                                    className={`rounded-md px-2 py-1.5 text-xs whitespace-nowrap transition sm:px-3 sm:text-sm ${
+                                        period === item.value
+                                            ? 'bg-brand text-white shadow-sm'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    }`}
+                                >
+                                    {item.label}
+                                </button>
+                            ))}
+                        </div>
                     </div>
-                </div>
 
-                {tags.map((tag) => (
-                    <TagCard
-                        key={tag.id}
-                        tag={tag}
-                        accounts={accounts}
+                    {tags.map((tag) => (
+                        <TagCard
+                            key={tag.id}
+                            tag={tag}
+                            accounts={accounts}
+                            colors={colors}
+                            colorMap={colorMap}
+                            locale={locale}
+                            period={period}
+                        />
+                    ))}
+
+                    {tags.length === 0 ? (
+                        <div className={`space-y-2 ${panelClasses}`}>
+                            <h3 className="font-medium">No tags yet</h3>
+                            <p className="text-sm text-muted-foreground">
+                                Make one tag per car, motorbike or flat, e.g.
+                                "Golf", "Motorbike", "Flat Ljubljana". You'll
+                                then see everything each one cost, split by
+                                category (fuel, insurance, repairs…).
+                            </p>
+                        </div>
+                    ) : null}
+
+                    <NewTagForm
+                        key={tags.length}
                         colors={colors}
-                        colorMap={colorMap}
-                        locale={locale}
-                        period={period}
+                        usedColors={usedColors}
                     />
-                ))}
-
-                {tags.length === 0 ? (
-                    <div className={`space-y-2 ${panelClasses}`}>
-                        <h3 className="font-medium">No tags yet</h3>
-                        <p className="text-sm text-muted-foreground">
-                            Make one tag per car, motorbike or flat, e.g.
-                            "Golf", "Motorbike", "Flat Ljubljana". You'll then
-                            see everything each one cost, split by category
-                            (fuel, insurance, repairs…).
-                        </p>
-                    </div>
-                ) : null}
-
-                <NewTagForm
-                    key={tags.length}
-                    colors={colors}
-                    usedColors={usedColors}
-                />
-            </div>
+                </div>
+            </SettingsLayout>
         </AppLayout>
     );
 }

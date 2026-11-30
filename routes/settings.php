@@ -6,6 +6,7 @@ use App\Http\Controllers\Settings\AllCategoriesController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\WalletAccountController;
+use App\Http\Controllers\TagController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function () {
@@ -15,6 +16,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('settings/security', [ProfileController::class, 'security'])->name('security.edit');
     Route::get('settings/wallets', [WalletAccountController::class, 'edit'])->name('settings.wallets.edit');
     Route::get('settings/all-categories', [AllCategoriesController::class, 'edit'])->name('settings.categories.edit');
+    Route::get('settings/tags', [TagController::class, 'index'])->middleware('verified')->name('tags.index');
     Route::post('settings/all-categories', [AllCategoriesController::class, 'store'])->name('settings.categories.store');
     Route::delete('settings/all-categories/{category}', [AllCategoriesController::class, 'destroy'])
         ->name('settings.categories.destroy');

@@ -12,9 +12,7 @@ import Moon from 'lucide-react/dist/esm/icons/moon.js';
 import Repeat from 'lucide-react/dist/esm/icons/repeat.js';
 import ShieldUser from 'lucide-react/dist/esm/icons/shield-user.js';
 import Sun from 'lucide-react/dist/esm/icons/sun.js';
-import Tags from 'lucide-react/dist/esm/icons/tags.js';
 import TextAlignStart from 'lucide-react/dist/esm/icons/text-align-start.js';
-import Wallet from 'lucide-react/dist/esm/icons/wallet.js';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -53,17 +51,16 @@ type Destination = {
 const SUBSCRIPTIONS_HREF = '/subscriptions';
 
 const PRIMARY: Destination[] = [
-    { title: 'Overview', href: '/dashboard', icon: LayoutGrid },
+    {
+        title: 'Overview',
+        href: '/dashboard',
+        icon: LayoutGrid,
+        // Wallets are opened from the Overview's wallet list.
+        matches: ['/wallets', '/accounts'],
+    },
     { title: 'Activity', href: '/activity', icon: TextAlignStart },
     { title: 'Budgets', href: '/budgets', icon: ChartPie },
     { title: 'Subscriptions', href: SUBSCRIPTIONS_HREF, icon: Repeat },
-    {
-        title: 'Wallets',
-        href: '/wallets',
-        icon: Wallet,
-        matches: ['/accounts'],
-    },
-    { title: 'Tags', href: '/tags', icon: Tags },
     {
         title: 'Imports',
         href: '/imports/new',
@@ -73,7 +70,7 @@ const PRIMARY: Destination[] = [
 ];
 
 /** Phone bottom tabs: the four most used places, the rest under More. */
-const TAB_HREFS = ['/dashboard', '/activity', '/budgets', '/wallets'];
+const TAB_HREFS = ['/dashboard', '/activity', '/budgets', SUBSCRIPTIONS_HREF];
 const TABS = PRIMARY.filter((destination) =>
     TAB_HREFS.includes(destination.href),
 );
