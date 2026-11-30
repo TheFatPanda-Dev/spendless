@@ -368,6 +368,32 @@ class StatementImportTest extends TestCase
                 ->where('others.1.account.id', $eur->id));
     }
 
+    public function test_reimport_keeps_names_the_user_rewrote(): void
+    {
+        $user = User::factory()->create();
+        $header = "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n";
+        $account = $this->importNew($user, 'revolut-1.csv', $header
+            ."CARD_PAYMENT,Current,2026-10-03 18:20:00,,Pret A Manger,-4.50,0.00,GBP,PENDING,\n"
+            ."CARD_PAYMENT,Current,2026-10-01 09:15:02,2026-10-01 10:00:00,Tesco,-12.40,0.00,GBP,COMPLETED,987.60\n");
+        $pret = $account->transactions()->where('merchant_name', 'Pret A Manger')->sole();
+
+        $this->actingAs($user)->patch(route('accounts.transactions.update', [$account, $pret]), [
+            'name' => 'Lunch with Sam',
+            'merchant_name' => 'Pret',
+        ])->assertRedirect();
+
+        $this->confirmInto($user, $this->upload($user, 'revolut-2.csv', $header
+            ."CARD_PAYMENT,Current,2026-10-03 18:20:00,2026-10-04 08:00:00,Pret A Manger,-4.55,0.00,GBP,COMPLETED,983.05\n"
+            ."CARD_PAYMENT,Current,2026-10-01 09:15:02,2026-10-01 10:00:00,Tesco,-12.40,0.00,GBP,COMPLETED,987.60\n", $account), $account);
+
+        $pret->refresh();
+        $this->assertSame('Lunch with Sam', $pret->name);
+        $this->assertSame('Pret', $pret->merchant_name);
+        $this->assertSame('-4.55', $pret->amount, 'Bank fields still update');
+        $this->assertFalse($pret->pending);
+        $this->assertSame('Card payment', $account->transactions()->where('merchant_name', 'Tesco')->sole()->name);
+    }
+
     private function upload(User $user, string $name, string $contents, ?BankAccount $account = null): string
     {
         $response = $this->actingAs($user)->post(route('imports.store'), [

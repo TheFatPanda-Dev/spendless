@@ -259,9 +259,8 @@ class PlaidSync
         }
 
         foreach (array_chunk($records, self::UPSERT_CHUNK) as $chunk) {
-            BankTransaction::query()->upsert(
+            BankTransaction::upsertFromBank(
                 $chunk,
-                ['bank_account_id', 'external_uid'],
                 ['bank_connection_id', 'name', 'merchant_name', 'payee', 'description', 'amount', 'currency', 'date', 'pending', 'updated_at'],
             );
         }

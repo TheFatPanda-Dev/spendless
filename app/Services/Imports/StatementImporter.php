@@ -177,9 +177,8 @@ class StatementImporter
 
             foreach (array_chunk($rows, self::CHUNK) as $chunk) {
                 // category_id is not in the update list: re-imports never touch categories.
-                BankTransaction::query()->upsert(
+                BankTransaction::upsertFromBank(
                     $chunk,
-                    ['bank_account_id', 'external_uid'],
                     ['name', 'merchant_name', 'description', 'amount', 'currency', 'date', 'pending', 'updated_at'],
                 );
             }
