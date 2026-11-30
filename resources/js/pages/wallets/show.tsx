@@ -382,10 +382,7 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
     };
 
     const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: 'Wallets',
-            href: '/wallets',
-        },
+        { title: 'Overview', href: '/dashboard' },
         {
             title: wallet.name,
             href: `/wallets/${wallet.id}`,
@@ -1312,7 +1309,7 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                     {wallet.connections.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-muted-foreground">
                             This wallet has no bank connections. Connect a bank
-                            from the dashboard or the Wallets page.
+                            from the Overview.
                         </div>
                     ) : null}
                 </div>

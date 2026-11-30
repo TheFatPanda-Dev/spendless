@@ -208,7 +208,7 @@ export default function AccountShow({
     );
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Wallets', href: '/wallets' },
+        { title: 'Overview', href: '/dashboard' },
         { title, href: `/accounts/${account.id}` },
     ];
     const siblings = account.siblings ?? [];
