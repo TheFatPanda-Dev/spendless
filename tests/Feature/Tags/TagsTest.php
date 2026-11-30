@@ -17,6 +17,16 @@ class TagsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_tags_page_lives_under_settings_and_the_old_url_redirects(): void
+    {
+        $user = User::factory()->create();
+
+        $this->assertSame(url('/settings/tags'), route('tags.index'));
+
+        $this->actingAs($user)->get('/tags?period=all')
+            ->assertRedirect('/settings/tags?period=all');
+    }
+
     public function test_a_transaction_can_be_tagged_and_untagged_from_its_account_page(): void
     {
         $user = User::factory()->create();

@@ -51,7 +51,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
         },
         {
             title: 'Tags',
-            href: '/tags',
+            href: '/settings/tags',
             icon: Tags,
         },
     ];

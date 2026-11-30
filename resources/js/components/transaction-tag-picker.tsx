@@ -100,7 +100,7 @@ export function TransactionTagPicker({
                     Tags
                 </p>
                 <Link
-                    href="/tags"
+                    href="/settings/tags"
                     className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 >
                     Manage tags

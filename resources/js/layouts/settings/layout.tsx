@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import Shapes from 'lucide-react/dist/esm/icons/shapes.js';
 import Shield from 'lucide-react/dist/esm/icons/shield.js';
 import Tags from 'lucide-react/dist/esm/icons/tags.js';
 import UserCircle2 from 'lucide-react/dist/esm/icons/user-circle-2.js';
@@ -30,6 +31,11 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'All Categories',
         href: '/settings/all-categories',
+        icon: Shapes,
+    },
+    {
+        title: 'Tags',
+        href: '/settings/tags',
         icon: Tags,
     },
 ];

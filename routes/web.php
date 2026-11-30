@@ -70,7 +70,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
     Route::put('subscriptions/{bankTransaction}', [SubscriptionController::class, 'update'])->name('subscriptions.update');
 
-    Route::get('tags', [TagController::class, 'index'])->name('tags.index');
+    // Tags live under Settings now; keep old links and bookmarks working.
+    Route::get('tags', fn (Request $request) => to_route('tags.index', $request->query()));
     Route::post('tags', [TagController::class, 'store'])->name('tags.store');
     Route::patch('tags/{tag}', [TagController::class, 'update'])->name('tags.update');
     Route::delete('tags/{tag}', [TagController::class, 'destroy'])->name('tags.destroy');
