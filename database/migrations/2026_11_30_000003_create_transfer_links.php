@@ -18,12 +18,22 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Safe to re-run: on MySQL a first attempt could stop half-way (DDL is not
+        // transactional), leaving the columns or an empty table behind.
         Schema::table('bank_transactions', function (Blueprint $table) {
-            $table->foreignId('transfer_account_id')->nullable()->after('category_manually_set')
-                ->constrained('bank_accounts')->nullOnDelete();
-            $table->foreignId('transfer_partner_id')->nullable()->after('transfer_account_id')
-                ->constrained('bank_transactions')->nullOnDelete();
+            if (! Schema::hasColumn('bank_transactions', 'transfer_account_id')) {
+                $table->foreignId('transfer_account_id')->nullable()->after('category_manually_set')
+                    ->constrained('bank_accounts')->nullOnDelete();
+            }
+
+            if (! Schema::hasColumn('bank_transactions', 'transfer_partner_id')) {
+                $table->foreignId('transfer_partner_id')->nullable()->after('transfer_account_id')
+                    ->constrained('bank_transactions')->nullOnDelete();
+            }
         });
+
+        // Nothing can have been stored in a half-made table yet.
+        Schema::dropIfExists('transfer_matches');
 
         Schema::create('transfer_matches', function (Blueprint $table) {
             $table->id();
@@ -33,7 +43,8 @@ return new class extends Migration
             $table->string('status', 16);
             $table->timestamps();
 
-            $table->unique(['outgoing_transaction_id', 'incoming_transaction_id']);
+            // MySQL names are at most 64 characters.
+            $table->unique(['outgoing_transaction_id', 'incoming_transaction_id'], 'transfer_matches_pair_unique');
             $table->index(['user_id', 'status']);
         });
 
