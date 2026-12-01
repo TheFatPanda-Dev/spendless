@@ -61,48 +61,42 @@ class MonthlySpending
      */
     public function summarize(User $user, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $base = self::baseCurrency($user);
-        $categories = $user->categories()->get(['id', 'parent_id', 'name', 'type', 'icon', 'color'])->keyBy('id');
+        return $this->summarizeLines($user, $this->lines($user, $from, $to));
+    }
+
+    /**
+     * Totals and spending per main category for lines from lines().
+     *
+     * @param  list<array{id: int, date: string, kind: string, amount: float, category: Category|null, main: Category|null, uncategorised: bool, label: string}>  $lines
+     * @return array{
+     *     base_currency: string,
+     *     spent: float,
+     *     income: float,
+     *     transactions: int,
+     *     by_category: list<array{id: int|null, name: string, icon: string, amount: float}>,
+     *     uncategorised: float,
+     * }
+     */
+    public function summarizeLines(User $user, array $lines): array
+    {
         $spentByCategory = [];
         $spent = 0.0;
         // Spending nothing more specific was found for: no category, or the catch-all "Other" itself.
         $uncategorised = 0.0;
-        $fallbackId = self::fallbackCategoryId($categories);
         $income = 0.0;
-        $count = 0;
 
-        $transactions = BankTransaction::query()
-            ->whereIn('bank_account_id', self::accountIds($user))
-            ->whereDate('date', '>=', $from->toDateString())
-            ->whereDate('date', '<=', $to->toDateString())
-            // Opening balances set up a wallet; they are not income.
-            ->where('external_uid', 'not like', 'manual-opening-balance-%')
-            ->get(['id', 'category_id', 'amount', 'currency', 'merchant_name', 'payee', 'name', 'description']);
-
-        $this->loadRates($transactions->pluck('currency')->push($base)->all());
-
-        foreach ($transactions as $transaction) {
-            $amount = $this->toBase((float) $transaction->amount, (string) ($transaction->currency ?: $base), $base);
-            $count++;
-
-            $category = $transaction->category_id !== null
-                ? $categories->get($transaction->category_id)
-                : ($this->resolveCategory)($transaction, $user);
-
-            // Money moved between your own accounts is neither income nor spending.
-            if ($category instanceof Category && $category->type === 'transfer') {
-                continue;
-            }
-
-            // Money in under a spending category is money back (a friend paying their
-            // share, a refund): it lowers that category's spending and is not income.
-            if ($amount >= 0 && ! ($category instanceof Category && $category->type === 'expense')) {
-                $income += $amount;
+        foreach ($lines as $line) {
+            if ($line['kind'] === 'income') {
+                $income += $line['amount'];
 
                 continue;
             }
 
-            $main = $category instanceof Category ? $this->mainCategory($category, $categories) : null;
+            if ($line['kind'] !== 'expense') {
+                continue;
+            }
+
+            $main = $line['main'];
             $key = $main?->id ?? 0;
 
             $spentByCategory[$key] ??= [
@@ -112,11 +106,11 @@ class MonthlySpending
                 'color' => CategoryOptions::tint($main?->color),
                 'amount' => 0.0,
             ];
-            $spentByCategory[$key]['amount'] += -$amount;
-            $spent += -$amount;
+            $spentByCategory[$key]['amount'] += $line['amount'];
+            $spent += $line['amount'];
 
-            if (! $category instanceof Category || $category->id === $fallbackId) {
-                $uncategorised += -$amount;
+            if ($line['uncategorised']) {
+                $uncategorised += $line['amount'];
             }
         }
 
@@ -127,13 +121,68 @@ class MonthlySpending
             ->all();
 
         return [
-            'base_currency' => $base,
+            'base_currency' => self::baseCurrency($user),
             'spent' => round($spent, 2),
             'income' => round($income, 2),
-            'transactions' => $count,
+            'transactions' => count($lines),
             'by_category' => $byCategory,
             'uncategorised' => round($uncategorised, 2),
         ];
+    }
+
+    /**
+     * Every transaction in the range, in the base currency and sorted into income,
+     * spending (amount is what went out, negative for money back) or a transfer.
+     *
+     * @return list<array{id: int, date: string, kind: string, amount: float, category: Category|null, main: Category|null, uncategorised: bool, label: string}>
+     */
+    public function lines(User $user, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $base = self::baseCurrency($user);
+        $categories = $user->categories()->get(['id', 'parent_id', 'name', 'type', 'icon', 'color'])->keyBy('id');
+        $fallbackId = self::fallbackCategoryId($categories);
+        $lines = [];
+
+        $transactions = BankTransaction::query()
+            ->whereIn('bank_account_id', self::accountIds($user))
+            ->whereDate('date', '>=', $from->toDateString())
+            ->whereDate('date', '<=', $to->toDateString())
+            // Opening balances set up a wallet; they are not income.
+            ->where('external_uid', 'not like', 'manual-opening-balance-%')
+            ->get(['id', 'date', 'category_id', 'amount', 'currency', 'merchant_name', 'payee', 'name', 'description']);
+
+        $this->loadRates($transactions->pluck('currency')->push($base)->all());
+
+        foreach ($transactions as $transaction) {
+            $amount = $this->toBase((float) $transaction->amount, (string) ($transaction->currency ?: $base), $base);
+
+            $category = $transaction->category_id !== null
+                ? $categories->get($transaction->category_id)
+                : ($this->resolveCategory)($transaction, $user);
+            $category = $category instanceof Category ? $category : null;
+
+            // Money moved between your own accounts is neither income nor spending.
+            // Money in under a spending category is money back (a friend paying their
+            // share, a refund): it lowers that category's spending and is not income.
+            $kind = match (true) {
+                $category?->type === 'transfer' => 'transfer',
+                $amount >= 0 && $category?->type !== 'expense' => 'income',
+                default => 'expense',
+            };
+
+            $lines[] = [
+                'id' => (int) $transaction->id,
+                'date' => (string) $transaction->date?->toDateString(),
+                'kind' => $kind,
+                'amount' => $kind === 'expense' ? -$amount : $amount,
+                'category' => $category,
+                'main' => $category !== null ? $this->mainCategory($category, $categories) : null,
+                'uncategorised' => $category === null || $category->id === $fallbackId,
+                'label' => trim((string) ($transaction->merchant_name ?: $transaction->payee ?: $transaction->name ?: $transaction->description ?: '')),
+            ];
+        }
+
+        return $lines;
     }
 
     /**

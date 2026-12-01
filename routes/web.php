@@ -13,6 +13,7 @@ use App\Http\Controllers\Banking\SaltEdgeTestController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IbkrConnectionController;
+use App\Http\Controllers\InsightsController;
 use App\Http\Controllers\StatementImportController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TagController;
@@ -67,6 +68,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('transfers.unlink');
 
     Route::get('activity', ActivityController::class)->name('activity.index');
+    Route::get('insights', InsightsController::class)->name('insights.index');
     Route::get('budgets', [BudgetController::class, 'index'])->name('budgets.index');
     Route::post('budgets', [BudgetController::class, 'store'])->name('budgets.store');
     Route::delete('budgets/{budget}', [BudgetController::class, 'destroy'])->name('budgets.destroy');

@@ -290,10 +290,10 @@ function CategorySpending({
             action={
                 categories.length > 0 ? (
                     <Link
-                        href={activityHref(month, { type: 'expense' })}
+                        href={`/insights?start_date=${month.start}&end_date=${month.end}`}
                         className="inline-flex items-center gap-0.5 text-[15px] font-medium text-positive hover:underline"
                     >
-                        Details
+                        Insights
                         <ChevronRight className="size-4" strokeWidth={1.75} />
                     </Link>
                 ) : null
