@@ -8,6 +8,8 @@ use App\Http\Controllers\Auth\OAuthRegistrationController;
 use App\Http\Controllers\BankAccountController;
 use App\Http\Controllers\Banking\EnableBankingConnectionController;
 use App\Http\Controllers\Banking\PlaidConnectionController;
+use App\Http\Controllers\Banking\SaltEdgeCallbackController;
+use App\Http\Controllers\Banking\SaltEdgeTestController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IbkrConnectionController;
@@ -113,6 +115,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('banking/plaid/oauth', [PlaidConnectionController::class, 'oauth'])->name('banking.plaid.oauth');
     Route::get('banking/plaid/complete', [PlaidConnectionController::class, 'complete'])->name('banking.plaid.complete');
 
+    // Salt Edge trial (admins only): reads fake-provider data from Salt Edge, imports nothing.
+    Route::middleware('can:admin')->prefix('saltedge-test')->name('saltedge-test.')->group(function (): void {
+        Route::get('/', [SaltEdgeTestController::class, 'index'])->name('index');
+        Route::get('return', [SaltEdgeTestController::class, 'return'])->name('return');
+        Route::middleware('throttle:banking-sensitive')->group(function (): void {
+            Route::post('customer', [SaltEdgeTestController::class, 'storeCustomer'])->name('customer.store');
+            Route::delete('customer', [SaltEdgeTestController::class, 'destroyCustomer'])->name('customer.destroy');
+            Route::post('connect', [SaltEdgeTestController::class, 'connect'])->name('connect');
+            Route::delete('connections/{connection}', [SaltEdgeTestController::class, 'destroyConnection'])
+                ->where('connection', '[0-9]+')
+                ->name('connections.destroy');
+        });
+    });
+
     Route::get('imports/new', [StatementImportController::class, 'create'])->name('imports.create');
     Route::post('imports', [StatementImportController::class, 'store'])
         ->middleware('throttle:30,1')
@@ -124,6 +140,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/', [StatementImportController::class, 'destroy'])->name('imports.destroy');
     });
 });
+
+Route::post('callbacks/saltedge/{type}', SaltEdgeCallbackController::class)
+    ->whereIn('type', SaltEdgeTestController::CALLBACK_TYPES)
+    ->middleware('throttle:60,1')
+    ->name('saltedge.callback');
 
 Route::get('auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('google.redirect');
 Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])->name('google.callback');

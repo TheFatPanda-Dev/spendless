@@ -93,6 +93,18 @@ return [
         'manual_sync_cooldown_minutes' => (int) env('PLAID_MANUAL_SYNC_COOLDOWN_MINUTES', 60),
     ],
 
+    // Salt Edge Open Banking Gateway (API v6). Only the admin test page at /saltedge-test uses it.
+    'saltedge' => [
+        'base_url' => env('SALTEDGE_BASE_URL', 'https://www.saltedge.com/api/v6'),
+        'app_id' => env('SALTEDGE_APP_ID'),
+        'secret' => env('SALTEDGE_SECRET'),
+        // Optional: signs requests. Salt Edge requires signing once the client is Live.
+        'private_key_path' => env('SALTEDGE_PRIVATE_KEY_PATH'),
+        // Optional: Salt Edge's callback public key (PEM), to verify callback signatures.
+        'callback_public_key_path' => env('SALTEDGE_CALLBACK_PUBLIC_KEY_PATH'),
+        'history_days' => (int) env('SALTEDGE_HISTORY_DAYS', 90),
+    ],
+
     'freecurrencyapi' => [
         'base_url' => env('FREECURRENCYAPI_BASE_URL', 'https://api.freecurrencyapi.com'),
         'key' => env('FREECURRENCYAPI_KEY'),
