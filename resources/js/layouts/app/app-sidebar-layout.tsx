@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
+import ChartColumn from 'lucide-react/dist/esm/icons/chart-column.js';
 import ChartPie from 'lucide-react/dist/esm/icons/chart-pie.js';
 import Check from 'lucide-react/dist/esm/icons/check.js';
 import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.js';
@@ -59,6 +60,7 @@ const PRIMARY: Destination[] = [
     },
     { title: 'Activity', href: '/activity', icon: TextAlignStart },
     { title: 'Budgets', href: '/budgets', icon: ChartPie },
+    { title: 'Insights', href: '/insights', icon: ChartColumn },
     { title: 'Subscriptions', href: SUBSCRIPTIONS_HREF, icon: Repeat },
 ];
 
