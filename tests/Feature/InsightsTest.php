@@ -88,6 +88,41 @@ class InsightsTest extends TestCase
                 ->where('weekdays.0.days', 5));
     }
 
+    public function test_each_category_splits_into_its_subcategories(): void
+    {
+        [$user, $account] = $this->owner();
+        $food = $this->category($user, 'Food & Drink');
+        $restaurants = $this->category($user, 'Restaurants', 'expense', $food);
+        $coffee = $this->category($user, 'Coffee', 'expense', $food);
+        $espresso = $this->category($user, 'Espresso Bars', 'expense', $coffee);
+        $housing = $this->category($user, 'Housing');
+
+        $this->transaction($account, 'Gostilna', -60, $restaurants, '2026-11-02');
+        $this->transaction($account, 'Starbucks', -5, $coffee, '2026-11-03');
+        $this->transaction($account, 'Bar', -3, $espresso, '2026-11-04');
+        $this->transaction($account, 'Food', -12, $food, '2026-11-05');
+        $this->transaction($account, 'Gostilna', -20, $restaurants, '2026-10-05');
+        $this->transaction($account, 'Rent', -500, $housing, '2026-11-01');
+
+        $this->actingAs($user)->get(route('insights.index', self::MONTH))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('categories.0.name', 'Housing')
+                ->where('categories.0.children', [])
+                ->where('categories.1.name', 'Food & Drink')
+                ->where('categories.1.amount', 80)
+                ->has('categories.1.children', 3)
+                ->where('categories.1.children.0.name', 'Restaurants')
+                ->where('categories.1.children.0.id', $restaurants->id)
+                ->where('categories.1.children.0.amount', 60)
+                ->where('categories.1.children.0.previous', 20)
+                ->where('categories.1.children.1.name', 'General')
+                ->where('categories.1.children.1.id', null)
+                ->where('categories.1.children.1.amount', 12)
+                ->where('categories.1.children.2.name', 'Coffee')
+                ->where('categories.1.children.2.amount', 8));
+    }
+
     public function test_a_month_under_way_is_compared_with_the_same_days_of_last_month(): void
     {
         Carbon::setTestNow('2026-11-05 12:00:00');
@@ -143,9 +178,9 @@ class InsightsTest extends TestCase
         ])];
     }
 
-    private function category(User $user, string $name, string $type = 'expense'): Category
+    private function category(User $user, string $name, string $type = 'expense', ?Category $parent = null): Category
     {
-        return Category::query()->create(['user_id' => $user->id, 'name' => $name, 'type' => $type, 'icon' => 'package', 'color' => 'slate']);
+        return Category::query()->create(['user_id' => $user->id, 'parent_id' => $parent?->id, 'name' => $name, 'type' => $type, 'icon' => 'package', 'color' => 'slate']);
     }
 
     private function transaction(BankAccount $account, string $name, float $amount, Category $category, string $date): BankTransaction

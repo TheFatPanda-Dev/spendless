@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import ArrowDownRight from 'lucide-react/dist/esm/icons/arrow-down-right.js';
 import ArrowUpRight from 'lucide-react/dist/esm/icons/arrow-up-right.js';
+import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.js';
 import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.js';
 import { useState } from 'react';
 import {
@@ -35,6 +36,15 @@ type Category = {
     name: string;
     icon: string;
     color?: string | null;
+    amount: number;
+    previous: number;
+    children: Subcategory[];
+};
+
+type Subcategory = {
+    id: number | null;
+    name: string;
+    icon: string;
     amount: number;
     previous: number;
 };
@@ -197,6 +207,149 @@ function StatTile({
     );
 }
 
+/** " · +12% vs Oct" (rose for more spending), or " · new this month". */
+function ChangeNote({
+    current,
+    previous,
+    previousMonth,
+}: {
+    current: number;
+    previous: number;
+    previousMonth: string;
+}) {
+    const percent = change(current, previous);
+
+    if (percent === null) {
+        return previous <= 0.004 ? <> · new this month</> : null;
+    }
+
+    return (
+        <>
+            {' · '}
+            <span
+                className={cn(
+                    'amount',
+                    percent > 0
+                        ? 'text-negative'
+                        : percent < 0
+                          ? 'text-positive'
+                          : undefined,
+                )}
+            >
+                {percent > 0 ? '+' : percent < 0 ? '−' : ''}
+                {Math.abs(percent)}%
+            </span>{' '}
+            vs {previousMonth}
+        </>
+    );
+}
+
+/** A category opened up: each subcategory's share of it, then a link to all of it. */
+function Subcategories({
+    month,
+    parent,
+    currency,
+    previousMonth,
+}: {
+    month: Month;
+    parent: Category & { tint: string };
+    currency: string;
+    previousMonth: string;
+}) {
+    const locale = useLocale();
+    const max = Math.max(...parent.children.map((child) => child.amount), 0);
+
+    return (
+        <div className="mb-2 ml-11 border-l border-border pl-4">
+            <ul>
+                {parent.children.map((child) => {
+                    const body = (
+                        <>
+                            <span className="min-w-0 flex-1">
+                                <span className="flex items-baseline justify-between gap-3">
+                                    <span className="truncate text-[15px] text-foreground">
+                                        {child.name}
+                                    </span>
+                                    <span className="shrink-0 text-[15px] amount">
+                                        {formatMoney(
+                                            child.amount,
+                                            currency,
+                                            locale,
+                                        )}
+                                    </span>
+                                </span>
+                                <span className="mt-1 flex items-center gap-3">
+                                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                                        <span
+                                            className="block h-full rounded-full"
+                                            style={{
+                                                width: `${max > 0 ? Math.max((Math.max(child.amount, 0) / max) * 100, 2) : 0}%`,
+                                                backgroundColor: parent.tint,
+                                            }}
+                                        />
+                                    </span>
+                                    <span className="shrink-0 text-sm whitespace-nowrap text-muted-foreground">
+                                        <span className="amount">
+                                            {parent.amount > 0
+                                                ? Math.round(
+                                                      (child.amount /
+                                                          parent.amount) *
+                                                          100,
+                                                  )
+                                                : 0}
+                                            %
+                                        </span>
+                                        <ChangeNote
+                                            current={child.amount}
+                                            previous={child.previous}
+                                            previousMonth={previousMonth}
+                                        />
+                                    </span>
+                                </span>
+                            </span>
+                        </>
+                    );
+
+                    return (
+                        <li key={child.id ?? 'general'}>
+                            {child.id !== null ? (
+                                <Link
+                                    href={activityHref(month, {
+                                        type: 'expense',
+                                        category: child.id,
+                                    })}
+                                    className="-mx-2 flex min-h-12 items-center rounded-lg px-2 py-1.5 transition-colors hover:bg-muted"
+                                >
+                                    {body}
+                                </Link>
+                            ) : (
+                                <div
+                                    className="flex min-h-12 items-center py-1.5"
+                                    title={`Spent on ${parent.name} itself, not in a subcategory`}
+                                >
+                                    {body}
+                                </div>
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+            {parent.id !== null ? (
+                <Link
+                    href={activityHref(month, {
+                        type: 'expense',
+                        category: parent.id,
+                    })}
+                    className="mt-1 inline-flex min-h-10 items-center gap-0.5 text-[15px] font-medium text-positive hover:underline"
+                >
+                    See all {parent.name} expenses
+                    <ChevronRight className="size-4" strokeWidth={1.75} />
+                </Link>
+            ) : null}
+        </div>
+    );
+}
+
 function CategoryBreakdown({
     month,
     categories,
@@ -212,6 +365,13 @@ function CategoryBreakdown({
 }) {
     const locale = useLocale();
     const [active, setActive] = useState<string | null>(null);
+    const [expanded, setExpanded] = useState<string[]>([]);
+    const toggle = (key: string): void =>
+        setExpanded((keys) =>
+            keys.includes(key)
+                ? keys.filter((item) => item !== key)
+                : [...keys, key],
+        );
     const keyed = categories.map((category, index) => ({
         ...category,
         key: `${category.id ?? 'none'}-${category.name}`,
@@ -277,9 +437,58 @@ function CategoryBreakdown({
                     />
                     <ul className="divide-y divide-border">
                         {keyed.map((category) => {
-                            const percent = change(
-                                category.amount,
-                                category.previous,
+                            const open = expanded.includes(category.key);
+                            const hasChildren = category.children.length > 0;
+                            const rowClasses = cn(
+                                '-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-base text-foreground transition-colors hover:bg-muted',
+                                active === category.key && 'bg-muted',
+                            );
+                            const rowContent = (
+                                <>
+                                    <IconTile
+                                        icon={category.icon}
+                                        tint={category.tint}
+                                        size="sm"
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate">
+                                            {category.name}
+                                        </span>
+                                        <span className="block text-sm text-muted-foreground">
+                                            <span className="amount">
+                                                {share(category.amount)}%
+                                            </span>
+                                            <ChangeNote
+                                                current={category.amount}
+                                                previous={category.previous}
+                                                previousMonth={previousMonth}
+                                            />
+                                        </span>
+                                    </span>
+                                    <span className="amount">
+                                        {formatMoney(
+                                            category.amount,
+                                            currency,
+                                            locale,
+                                        )}
+                                    </span>
+                                    {hasChildren ? (
+                                        <ChevronDown
+                                            className={cn(
+                                                'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                                                open && 'rotate-180',
+                                            )}
+                                            strokeWidth={1.75}
+                                            aria-hidden
+                                        />
+                                    ) : (
+                                        <ChevronRight
+                                            className="size-4 shrink-0 text-muted-foreground"
+                                            strokeWidth={1.75}
+                                            aria-hidden
+                                        />
+                                    )}
+                                </>
                             );
 
                             return (
@@ -288,69 +497,42 @@ function CategoryBreakdown({
                                     onMouseEnter={() => setActive(category.key)}
                                     onMouseLeave={() => setActive(null)}
                                 >
-                                    <Link
-                                        href={activityHref(month, {
-                                            type: 'expense',
-                                            category: category.id ?? 0,
-                                        })}
-                                        onFocus={() => setActive(category.key)}
-                                        onBlur={() => setActive(null)}
-                                        className={cn(
-                                            '-mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2 py-1.5 text-base text-foreground transition-colors hover:bg-muted',
-                                            active === category.key &&
-                                                'bg-muted',
-                                        )}
-                                    >
-                                        <IconTile
-                                            icon={category.icon}
-                                            tint={category.tint}
-                                            size="sm"
+                                    {hasChildren ? (
+                                        <button
+                                            type="button"
+                                            aria-expanded={open}
+                                            onClick={() => toggle(category.key)}
+                                            onFocus={() =>
+                                                setActive(category.key)
+                                            }
+                                            onBlur={() => setActive(null)}
+                                            className={rowClasses}
+                                        >
+                                            {rowContent}
+                                        </button>
+                                    ) : (
+                                        <Link
+                                            href={activityHref(month, {
+                                                type: 'expense',
+                                                category: category.id ?? 0,
+                                            })}
+                                            onFocus={() =>
+                                                setActive(category.key)
+                                            }
+                                            onBlur={() => setActive(null)}
+                                            className={rowClasses}
+                                        >
+                                            {rowContent}
+                                        </Link>
+                                    )}
+                                    {hasChildren && open ? (
+                                        <Subcategories
+                                            month={month}
+                                            parent={category}
+                                            currency={currency}
+                                            previousMonth={previousMonth}
                                         />
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate">
-                                                {category.name}
-                                            </span>
-                                            <span className="block text-sm text-muted-foreground">
-                                                <span className="amount">
-                                                    {share(category.amount)}%
-                                                </span>
-                                                {percent !== null ? (
-                                                    <>
-                                                        {' · '}
-                                                        <span
-                                                            className={cn(
-                                                                'amount',
-                                                                percent > 0
-                                                                    ? 'text-negative'
-                                                                    : percent <
-                                                                        0
-                                                                      ? 'text-positive'
-                                                                      : undefined,
-                                                            )}
-                                                        >
-                                                            {percent > 0
-                                                                ? '+'
-                                                                : percent < 0
-                                                                  ? '−'
-                                                                  : ''}
-                                                            {Math.abs(percent)}%
-                                                        </span>{' '}
-                                                        vs {previousMonth}
-                                                    </>
-                                                ) : category.previous <=
-                                                  0.004 ? (
-                                                    <> · new this month</>
-                                                ) : null}
-                                            </span>
-                                        </span>
-                                        <span className="amount">
-                                            {formatMoney(
-                                                category.amount,
-                                                currency,
-                                                locale,
-                                            )}
-                                        </span>
-                                    </Link>
+                                    ) : null}
                                 </li>
                             );
                         })}
