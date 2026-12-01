@@ -8,6 +8,7 @@ use App\Jobs\SyncPlaidConnectionJob;
 use App\Models\BankConnection;
 use App\Services\Banking\BankActivityLogger;
 use App\Services\EnableBanking\PsuHeaders;
+use App\Services\EnableBanking\SyncBudget;
 use App\Services\Plaid\PlaidUsage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,8 +17,9 @@ use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * "Sync all" / "Sync now". The user is present, so the bank is told so via PSU headers
- * and these refreshes don't use up the 4 unattended syncs a day.
+ * "Sync all" / "Sync now". The user is present, so the bank is told so via PSU headers.
+ * Some banks still count these against their 4 refreshes a day, so an Enable Banking
+ * connection whose daily allowance is used up is not synced (see SyncBudget).
  */
 class WalletBankConnectionController extends Controller
 {
@@ -33,14 +35,17 @@ class WalletBankConnectionController extends Controller
             ->get();
 
         $queued = $connections->filter(fn (BankConnection $connection): bool => $this->queueSync($request, $connection));
+        $limited = $connections->filter(fn (BankConnection $connection): bool => $this->dailyLimitReached($connection));
 
         $activityLogger->log($request->user(), 'sync_all_requested', ['connections' => $queued->count()]);
 
         return response()->json([
             'queued' => $queued->count(),
-            'message' => $queued->isEmpty()
-                ? 'Everything is already up to date.'
-                : 'Syncing your banks…',
+            'message' => match (true) {
+                $queued->isEmpty() && $limited->isNotEmpty() => $this->dailyLimitMessage($limited->first()),
+                $queued->isEmpty() => 'Everything is already up to date.',
+                default => 'Syncing your banks…',
+            },
         ]);
     }
 
@@ -60,6 +65,7 @@ class WalletBankConnectionController extends Controller
             'queued' => $queued ? 1 : 0,
             'message' => match (true) {
                 $queued => 'Syncing…',
+                $this->dailyLimitReached($bankConnection) => $this->dailyLimitMessage($bankConnection),
                 $bankConnection->provider === BankConnection::PROVIDER_PLAID && PlaidUsage::exhausted(userPresent: true) => "Plaid's free allowance is used up, so this bank can't sync.",
                 $bankConnection->provider === BankConnection::PROVIDER_PLAID => sprintf(
                     'To save Plaid calls, a UK bank syncs at most once every %d minutes.',
@@ -76,6 +82,10 @@ class WalletBankConnectionController extends Controller
         $cooldown = $isPlaid ? $this->plaidCooldownMinutes() * 60 : self::COOLDOWN_SECONDS;
 
         if ($connection->last_synced_at?->isAfter(now()->subSeconds($cooldown))) {
+            return false;
+        }
+
+        if ($this->dailyLimitReached($connection)) {
             return false;
         }
 
@@ -105,6 +115,22 @@ class WalletBankConnectionController extends Controller
         );
 
         return true;
+    }
+
+    private function dailyLimitReached(BankConnection $connection): bool
+    {
+        return $connection->provider === BankConnection::PROVIDER_ENABLE_BANKING
+            && SyncBudget::exhausted($connection);
+    }
+
+    private function dailyLimitMessage(BankConnection $connection): string
+    {
+        return sprintf(
+            '%s allows %d syncs a day and today\'s are used. Next sync %s.',
+            $connection->institution_name ?: 'This bank',
+            SyncBudget::dailyLimit(),
+            SyncBudget::describeTime(SyncBudget::nextSyncAt($connection)),
+        );
     }
 
     private function plaidCooldownMinutes(): int

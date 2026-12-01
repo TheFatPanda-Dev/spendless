@@ -12,6 +12,7 @@ use App\Models\Wallet;
 use App\Notifications\BankAccessExpiringNotification;
 use App\Services\EnableBanking\EnableBankingJwtFactory;
 use App\Services\EnableBanking\EnableBankingSync;
+use App\Services\EnableBanking\SyncBudget;
 use App\Services\EnableBanking\SyncSchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -496,6 +497,108 @@ class EnableBankingIntegrationTest extends TestCase
         $this->assertSame([9, 21], SyncSchedule::hours());
         $this->assertSame('2026-11-17 21:00', $next('2026-11-17 09:00'));
         $this->assertSame('09:00 and 21:00 (UTC)', SyncSchedule::describe());
+    }
+
+    public function test_rate_limit_waits_for_the_next_day_without_showing_a_failure(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 18:00', 'UTC')); // 19:00 in Ljubljana
+        [$connection] = $this->connectedAccount(User::factory()->create());
+        $connection->forceFill(['last_synced_at' => now()->subHours(4)])->save();
+
+        Http::fake([self::API.'/accounts/acc-1/balances' => Http::response([
+            'message' => 'Too many requests', 'error' => 'ASPSP_RATE_LIMIT_EXCEEDED',
+        ], 429)]);
+
+        $run = app(EnableBankingSync::class)->sync($connection, 'scheduled');
+
+        $this->assertSame('rate_limited', $run->status);
+        $connection->refresh();
+        $this->assertSame(BankConnection::STATUS_CONNECTED, $connection->status);
+        $this->assertNull($connection->last_sync_error);
+        $this->assertSame(0, $connection->sync_failures);
+        // Tomorrow 07:00 in Ljubljana.
+        $this->assertSame('2026-12-02 06:00', $connection->next_sync_at->utc()->format('Y-m-d H:i'));
+    }
+
+    public function test_no_more_than_four_syncs_a_day_including_sync_now(): void
+    {
+        Bus::fake();
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 13:58', 'UTC')); // 14:58 in Ljubljana
+        $user = User::factory()->create();
+        [$connection] = $this->connectedAccount($user, nextSyncAt: now()->subMinute());
+
+        foreach (['06:00', '08:30', '09:15', '10:00'] as $time) {
+            $connection->syncRuns()->create(['sync_type' => 'manual', 'status' => 'succeeded', 'started_at' => '2026-12-01 '.$time]);
+        }
+        $connection->forceFill(['last_synced_at' => now()->subHours(4)])->save();
+
+        // "Sync now" doesn't reach the bank and says when the next sync is.
+        $this->actingAs($user)
+            ->postJson(route('bank-connections.refresh', $connection))
+            ->assertOk()
+            ->assertJson(['queued' => 0])
+            ->assertJsonPath('message', 'NLB d.d. allows 4 syncs a day and today\'s are used. Next sync tomorrow at 07:00.');
+
+        Bus::assertNothingDispatched();
+        $this->assertSame(BankConnection::STATUS_CONNECTED, $connection->fresh()->status);
+
+        // The 15:00 slot is skipped too and moved to tomorrow morning.
+        Http::fake();
+        (new SyncEnableBankingConnectionJob($connection->id))->handle(app(EnableBankingSync::class));
+        Http::assertNothingSent();
+
+        $connection->refresh();
+        $this->assertSame(BankConnection::STATUS_CONNECTED, $connection->status);
+        $this->assertSame('2026-12-02 06:00', $connection->next_sync_at->utc()->format('Y-m-d H:i'));
+        $this->assertSame(4, $connection->syncRuns()->count());
+    }
+
+    public function test_first_sync_after_connecting_always_runs(): void
+    {
+        [$connection] = $this->connectedAccount(User::factory()->create());
+
+        foreach (range(1, 4) as $minutes) {
+            $connection->syncRuns()->create(['sync_type' => 'scheduled', 'status' => 'failed', 'started_at' => now()->subMinutes($minutes)]);
+        }
+
+        $this->fakeAccountResponses([]);
+        (new SyncEnableBankingConnectionJob($connection->id, 'connected'))->handle(app(EnableBankingSync::class));
+
+        Http::assertSentCount(2);
+    }
+
+    public function test_scheduled_slot_is_skipped_right_after_sync_now(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 10:05', 'UTC')); // 11:05 in Ljubljana
+        [$connection] = $this->connectedAccount(User::factory()->create(), nextSyncAt: now()->subMinutes(5));
+        $connection->syncRuns()->create(['sync_type' => 'manual', 'status' => 'succeeded', 'started_at' => now()->subMinutes(40)]);
+
+        Http::fake();
+        (new SyncEnableBankingConnectionJob($connection->id))->handle(app(EnableBankingSync::class));
+        Http::assertNothingSent();
+
+        // Next try is the 15:00 slot, and that one runs.
+        $connection->refresh();
+        $this->assertSame('2026-12-01 14:00', $connection->next_sync_at->utc()->format('Y-m-d H:i'));
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 14:00', 'UTC'));
+        $this->fakeAccountResponses([]);
+        (new SyncEnableBankingConnectionJob($connection->id))->handle(app(EnableBankingSync::class));
+
+        $this->assertSame(2, $connection->syncRuns()->count());
+        $this->assertSame('2026-12-01 18:00', $connection->fresh()->next_sync_at->utc()->format('Y-m-d H:i'));
+    }
+
+    public function test_a_sync_counts_towards_both_the_local_and_the_utc_day(): void
+    {
+        // 00:30 in Ljubljana on 2 Dec is still 1 Dec in UTC: syncs from 1 Dec (UTC) still count.
+        $at = CarbonImmutable::parse('2026-12-01 23:30', 'UTC');
+        $this->assertSame('2026-12-01 00:00', SyncBudget::windowStart($at)->utc()->format('Y-m-d H:i'));
+        // From 01:00 Ljubljana (00:00 UTC) the window is the Ljubljana day.
+        $this->assertSame('2026-12-01 23:00', SyncBudget::windowStart(CarbonImmutable::parse('2026-12-02 00:30', 'UTC'))->utc()->format('Y-m-d H:i'));
+
+        $this->assertSame('2026-12-02 06:00', SyncBudget::nextSlotAfterReset(CarbonImmutable::parse('2026-12-01 18:30', 'UTC'))->utc()->format('Y-m-d H:i'));
+        $this->assertSame('2026-12-02 06:00', SyncBudget::nextSlotAfterReset($at)->utc()->format('Y-m-d H:i'));
     }
 
     public function test_access_reminder_is_emailed_once_a_week_before_expiry(): void

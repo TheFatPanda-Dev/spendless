@@ -64,8 +64,10 @@ return [
         // Consent length asked from the bank; capped by each bank's own maximum.
         'max_consent_days' => (int) env('ENABLE_BANKING_MAX_CONSENT_DAYS', 180),
         // Background syncs run at these local hours: every 4 h during the day, 4 a day, which is
-        // the PSD2 limit for refreshes without the account holder present. "Sync now" is immediate.
+        // the PSD2 refresh limit. Some banks count "Sync now" too, so every sync (any trigger)
+        // counts towards daily_sync_limit and a scheduled slot is skipped once it is used up.
         'sync_hours' => env('ENABLE_BANKING_SYNC_HOURS', '7,11,15,19'),
+        'daily_sync_limit' => (int) env('ENABLE_BANKING_DAILY_SYNC_LIMIT', 4),
         'sync_timezone' => env('ENABLE_BANKING_SYNC_TIMEZONE', 'Europe/Ljubljana'),
         'initial_history_days' => (int) env('ENABLE_BANKING_INITIAL_HISTORY_DAYS', 90),
         'jwt_issuer' => env('ENABLE_BANKING_JWT_ISS', 'enablebanking.com'),

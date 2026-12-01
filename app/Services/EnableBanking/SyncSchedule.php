@@ -8,8 +8,8 @@ use Carbon\CarbonInterface;
 /**
  * Background syncs run at fixed local times of day (default 07:00, 11:00, 15:00, 19:00
  * Europe/Ljubljana): every 4 hours during the day and 4 a day in total, which is the PSD2
- * limit for refreshes without the account holder present. "Sync now" is separate and
- * always runs immediately.
+ * refresh limit. "Sync now" runs immediately but uses up the same daily allowance; see
+ * SyncBudget.
  */
 final class SyncSchedule
 {

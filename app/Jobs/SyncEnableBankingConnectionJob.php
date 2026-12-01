@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\BankConnection;
 use App\Services\EnableBanking\EnableBankingSync;
+use App\Services\EnableBanking\SyncBudget;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -43,6 +44,23 @@ class SyncEnableBankingConnectionJob implements ShouldBeUnique, ShouldQueue
             || in_array($connection->status, [BankConnection::STATUS_PENDING, BankConnection::STATUS_NEEDS_REAUTH], true)
             || $connection->session_id === null
         ) {
+            return;
+        }
+
+        // The bank allows only a few refreshes a day (see SyncBudget). The first sync after
+        // connecting always runs; anything else waits for the allowance, and a scheduled
+        // slot is skipped when "Sync now" fetched fresh data shortly before.
+        if ($this->trigger !== 'connected' && (
+            SyncBudget::exhausted($connection)
+            || ($this->trigger === 'scheduled' && SyncBudget::syncedRecently($connection))
+        )) {
+            $connection->forceFill([
+                'status' => $connection->status === BankConnection::STATUS_SYNCING
+                    ? BankConnection::STATUS_CONNECTED
+                    : $connection->status,
+                'next_sync_at' => SyncBudget::nextSyncAt($connection),
+            ])->save();
+
             return;
         }
 
