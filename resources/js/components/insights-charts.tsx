@@ -238,7 +238,7 @@ export function Donut({
                                 strokeDasharray={`${drawn} ${circumference - drawn}`}
                                 strokeDashoffset={dashOffset}
                                 opacity={dimmed ? 0.35 : 1}
-                                className="cursor-pointer transition-[stroke-width,opacity] duration-150"
+                                className="cursor-pointer transition-[stroke-width,opacity] duration-150 outline-none focus:outline-none"
                                 onMouseEnter={() => onActive(part.key)}
                                 onFocus={() => onActive(part.key)}
                                 onBlur={() => onActive(null)}
