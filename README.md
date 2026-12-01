@@ -60,8 +60,10 @@ restricted mode.
 
 - Connect: **Add New Wallet → Connect a bank account**, pick the country and bank, approve at the bank.
 - Background sync every 4 hours during the day: 07:00, 11:00, 15:00 and 19:00 Slovenian time (4 a day, the PSD2
-  limit for unattended refreshes). **Sync now** syncs immediately, any time. Change the times with
-  `ENABLE_BANKING_SYNC_HOURS` / `ENABLE_BANKING_SYNC_TIMEZONE`.
+  limit for refreshes). **Sync now** syncs immediately, but counts toward the same 4 a day because some banks
+  (e.g. Delavska Hranilnica) count every refresh: a scheduled time is skipped if you synced in the last 2 hours,
+  and once 4 are used the next sync is the next morning. Change the times with
+  `ENABLE_BANKING_SYNC_HOURS` / `ENABLE_BANKING_SYNC_TIMEZONE` and the limit with `ENABLE_BANKING_DAILY_SYNC_LIMIT`.
 - Access lasts up to 180 days; SpendLess shows a **Reconnect** banner and emails a week before it ends.
 - Amounts are signed: money in is positive, money out is negative.
 

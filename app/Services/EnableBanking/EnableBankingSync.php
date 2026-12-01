@@ -68,7 +68,7 @@ class EnableBankingSync
             $connection->forceFill([
                 'status' => BankConnection::STATUS_CONNECTED,
                 'last_synced_at' => now(),
-                'next_sync_at' => SyncSchedule::nextSlot(),
+                'next_sync_at' => SyncBudget::nextSyncAt($connection),
                 'last_sync_error' => null,
                 'sync_failures' => 0,
             ])->save();
@@ -243,24 +243,48 @@ class EnableBankingSync
 
     private function recordFailure(BankConnection $connection, BankSyncRun $run, EnableBankingException $exception): void
     {
+        if ($exception->isRateLimited()) {
+            $this->recordRateLimit($connection, $run, $exception);
+
+            return;
+        }
+
         $needsReauth = $exception->requiresReauthorization();
 
-        $message = match (true) {
-            $needsReauth => 'Bank access has expired or was revoked. Reconnect the bank to keep syncing.',
-            $exception->isRateLimited() => 'The bank limited how often it can be refreshed. Trying again at the next sync.',
-            default => 'Sync failed: '.$exception->getMessage(),
-        };
+        $message = $needsReauth
+            ? 'Bank access has expired or was revoked. Reconnect the bank to keep syncing.'
+            : 'Sync failed: '.$exception->getMessage();
 
         $connection->forceFill([
             'status' => $needsReauth ? BankConnection::STATUS_NEEDS_REAUTH : BankConnection::STATUS_SYNC_FAILED,
             'last_sync_error' => mb_substr($message, 0, 1000),
-            'next_sync_at' => $needsReauth ? null : SyncSchedule::nextSlot(),
-            'sync_failures' => $exception->isRateLimited() ? $connection->sync_failures : $connection->sync_failures + 1,
+            'next_sync_at' => $needsReauth ? null : SyncBudget::nextSyncAt($connection),
+            'sync_failures' => $connection->sync_failures + 1,
         ])->save();
 
         $run->update([
             'status' => 'failed',
             'error_message' => mb_substr($exception->getMessage(), 0, 1000),
+            'finished_at' => now(),
+        ]);
+    }
+
+    /**
+     * The bank's daily refresh limit is used up. Nothing is wrong with the connection and the
+     * data from the last sync is still current, so this is not shown as a failure: the next
+     * sync simply waits until the bank's allowance resets.
+     */
+    private function recordRateLimit(BankConnection $connection, BankSyncRun $run, EnableBankingException $exception): void
+    {
+        $connection->forceFill([
+            'status' => BankConnection::STATUS_CONNECTED,
+            'last_sync_error' => null,
+            'next_sync_at' => SyncBudget::nextSlotAfterReset(),
+        ])->save();
+
+        $run->update([
+            'status' => 'rate_limited',
+            'error_message' => mb_substr('Bank refresh limit reached: '.$exception->getMessage(), 0, 1000),
             'finished_at' => now(),
         ]);
     }

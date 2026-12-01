@@ -6,6 +6,11 @@ type UseSyncAllConnectionsOptions = {
     only?: string[];
 };
 
+type QueueSyncResponse = {
+    queued: number;
+    message: string;
+};
+
 type SyncStatusResponse = {
     is_syncing: boolean;
     syncing_connections: number;
@@ -94,6 +99,15 @@ export function useSyncAllConnections(
                 throw new Error('Unable to queue sync for all connections.');
             }
 
+            const payload = (await response.json()) as QueueSyncResponse;
+
+            // Nothing was started, e.g. the bank's syncs for today are used up.
+            if (payload.queued === 0) {
+                setSuccessMessage(payload.message);
+
+                return;
+            }
+
             completedOnceRef.current = true;
             setIsSyncing(true);
             stopPolling();
@@ -130,6 +144,14 @@ export function useSyncAllConnections(
 
                 if (!response.ok) {
                     throw new Error('Unable to start sync.');
+                }
+
+                const payload = (await response.json()) as QueueSyncResponse;
+
+                if (payload.queued === 0) {
+                    setSuccessMessage(payload.message);
+
+                    return;
                 }
 
                 completedOnceRef.current = true;

@@ -60,10 +60,11 @@ class BankSyncRunResource extends Resource
                     ->formatStateUsing(fn (?string $state): string => ucfirst(str_replace('_', ' ', (string) $state))),
                 TextColumn::make('status')
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => ucfirst($state))
+                    ->formatStateUsing(fn (string $state): string => ucfirst(str_replace('_', ' ', $state)))
                     ->color(fn (string $state): string => match ($state) {
                         'succeeded', 'success', 'completed' => 'success',
                         'running' => 'info',
+                        'rate_limited' => 'warning',
                         default => 'danger',
                     }),
                 TextColumn::make('added_count')
@@ -85,6 +86,7 @@ class BankSyncRunResource extends Resource
                     'running' => 'Running',
                     'succeeded' => 'Succeeded',
                     'failed' => 'Failed',
+                    'rate_limited' => 'Rate limited',
                 ]),
             ]);
     }

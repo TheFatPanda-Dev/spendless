@@ -137,7 +137,7 @@ export default function AccountShow({
     const [type, setType] = useState<'all' | 'expense' | 'income' | 'transfer'>(
         'all',
     );
-    const { isSyncing, errorMessage, startSyncConnection } =
+    const { isSyncing, successMessage, errorMessage, startSyncConnection } =
         useSyncAllConnections({ only: RELOAD });
     const currency = account.currency ?? 'EUR';
     const title =
@@ -381,6 +381,15 @@ export default function AccountShow({
                                       'This bank needs you to reconnect it before it can sync again.'))}
                         </span>
                     </div>
+                ) : null}
+
+                {successMessage && !errorMessage ? (
+                    <p
+                        role="status"
+                        className="rounded-xl bg-muted px-4 py-3 text-[15px] text-muted-foreground"
+                    >
+                        {successMessage}
+                    </p>
                 ) : null}
 
                 <Panel>
