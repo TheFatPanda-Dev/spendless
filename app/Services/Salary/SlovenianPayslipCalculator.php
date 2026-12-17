@@ -136,6 +136,7 @@ class SlovenianPayslipCalculator
         $sections = [
             [
                 'title' => 'Gross salary',
+                'tone' => null,
                 'lines' => [
                     ['label' => 'Base salary', 'amount' => $base],
                     ['label' => 'Seniority bonus', 'rate' => $input['years_of_service'] * $input['seniority_rate'], 'amount' => $seniority],
@@ -148,6 +149,7 @@ class SlovenianPayslipCalculator
             ],
             [
                 'title' => 'Employee contributions',
+                'tone' => 'social',
                 'lines' => [
                     ...array_values($employeeLines),
                     ['label' => 'Employee contributions', 'rate' => $employeeRate, 'amount' => $employeeContributions, 'total' => true],
@@ -155,6 +157,7 @@ class SlovenianPayslipCalculator
             ],
             [
                 'title' => 'Income tax withheld',
+                'tone' => 'tax',
                 'lines' => [
                     ['label' => $input['company_car'] ? 'Base for contributions and tax' : 'Gross salary', 'amount' => $contributionBase],
                     ['label' => 'Employee contributions', 'amount' => -$employeeContributions],
@@ -166,6 +169,7 @@ class SlovenianPayslipCalculator
             ],
             [
                 'title' => 'Paid to the employee',
+                'tone' => 'you',
                 'lines' => [
                     ['label' => 'Net salary', 'amount' => $net],
                     ['label' => sprintf('Meal allowance (%d days)', $input['working_days']), 'amount' => $meal],
@@ -177,6 +181,7 @@ class SlovenianPayslipCalculator
             ],
             [
                 'title' => 'Employer cost per month',
+                'tone' => 'employer',
                 'lines' => [
                     ['label' => 'Gross salary', 'amount' => $gross],
                     ...array_values($employerLines),
@@ -189,6 +194,7 @@ class SlovenianPayslipCalculator
             ],
             [
                 'title' => 'Per year',
+                'tone' => null,
                 'lines' => [
                     ['label' => '12 × monthly cost', 'amount' => round(12 * $monthlyCost, 2)],
                     ['label' => 'Holiday allowance (regres)', 'amount' => $holidayAllowance],
@@ -224,6 +230,8 @@ class SlovenianPayslipCalculator
             'annual_payout' => $annualPayout,
             'employee_share' => $annualCost > 0 ? round($annualPayout / $annualCost, 4) : 0.0,
             'below_minimum_base' => $shortfall > 0,
+            'employee_contribution_lines' => array_values($employeeLines),
+            'employer_contribution_lines' => array_values($employerLines),
             'sections' => $sections,
         ];
     }

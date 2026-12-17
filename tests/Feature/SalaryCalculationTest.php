@@ -31,7 +31,31 @@ class SalaryCalculationTest extends TestCase
                 ->has('slovenia.result.sections', 6)
                 ->where('unitedKingdom.input.monthly_income', 5000)
                 ->where('unitedKingdom.result.bill', 13888.6)
-                ->has('unitedKingdom.parameters.student_loans', 4));
+                ->has('unitedKingdom.parameters.student_loans', 4)
+                ->where('slovenia.offers.step', 100)
+                ->has('slovenia.offers.rows', 5)
+                ->where('slovenia.offers.rows.2.amount', 2800)
+                ->where('slovenia.offers.rows.2.current', true)
+                ->where('slovenia.offers.rows.2.payout', 2760.64)
+                ->where('comparison.input.annual_income', 60000)
+                ->where('comparison.result.slovenia.gross', 60000)
+                ->has('comparison.result.united_kingdom.parts', 2));
+    }
+
+    public function test_the_comparison_and_offers_follow_their_own_inputs(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('salary.index', [
+                'country' => 'compare',
+                'si' => ['amount' => '100', 'offer_step' => '50'],
+                'compare' => ['annual_income' => '80000'],
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('country', 'compare')
+                ->where('slovenia.offers.step', 50)
+                ->has('slovenia.offers.rows', 4)
+                ->where('comparison.result.annual_income', 80000));
     }
 
     public function test_the_inputs_come_from_the_query_string(): void
@@ -58,8 +82,8 @@ class SalaryCalculationTest extends TestCase
     public function test_invalid_input_goes_back_to_the_clean_page_with_errors(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('salary.index', ['country' => 'de', 'si' => ['working_days' => '40']]))
+            ->get(route('salary.index', ['country' => 'de', 'si' => ['working_days' => '40', 'offer_step' => '75']]))
             ->assertRedirect(route('salary.index'))
-            ->assertSessionHasErrors(['country', 'si.working_days']);
+            ->assertSessionHasErrors(['country', 'si.working_days', 'si.offer_step']);
     }
 }

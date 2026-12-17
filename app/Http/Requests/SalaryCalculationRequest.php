@@ -35,6 +35,14 @@ class SalaryCalculationRequest extends FormRequest
         'car_short_distance' => false,
         'car_fuel_paid' => true,
         'holiday_allowance' => 1481.88,
+        'offer_step' => 100,
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    public const COMPARISON_DEFAULTS = [
+        'annual_income' => 60000.0,
     ];
 
     /**
@@ -62,7 +70,10 @@ class SalaryCalculationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'country' => ['nullable', Rule::in(['si', 'uk'])],
+            'country' => ['nullable', Rule::in(['si', 'uk', 'compare'])],
+            'compare' => ['nullable', 'array'],
+            'compare.annual_income' => ['nullable', 'numeric', 'between:0,10000000'],
+            'si.offer_step' => ['nullable', 'integer', Rule::in([50, 100, 250, 500])],
             'si' => ['nullable', 'array'],
             'si.mode' => ['nullable', Rule::in(['gross', 'net'])],
             'si.amount' => ['nullable', 'numeric', 'between:0,1000000'],
@@ -128,6 +139,16 @@ class SalaryCalculationRequest extends FormRequest
     public function unitedKingdom(): array
     {
         return $this->withDefaults($this->validated('uk') ?? [], self::UNITED_KINGDOM_DEFAULTS);
+    }
+
+    /**
+     * The comparison inputs with defaults filled in.
+     *
+     * @return array<string, mixed>
+     */
+    public function comparison(): array
+    {
+        return $this->withDefaults($this->validated('compare') ?? [], self::COMPARISON_DEFAULTS);
     }
 
     /**

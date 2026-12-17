@@ -14,7 +14,11 @@ import AppLayout from '@/layouts/app-layout';
 import { amountTone, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
-type Country = 'si' | 'uk';
+type View = 'si' | 'uk' | 'compare';
+
+type Part = 'hero' | 'rest';
+
+type Tone = 'you' | 'tax' | 'social' | 'employer' | 'other';
 
 type Line = {
     label: string;
@@ -24,7 +28,9 @@ type Line = {
     muted?: boolean;
 };
 
-type Section = { title: string; lines: Line[] };
+type Section = { title: string; tone: Tone | null; lines: Line[] };
+
+type ContributionLine = { label: string; rate: number; amount: number };
 
 type SloveniaInput = {
     mode: 'gross' | 'net';
@@ -44,21 +50,46 @@ type SloveniaInput = {
     car_short_distance: boolean;
     car_fuel_paid: boolean;
     holiday_allowance: number;
+    offer_step: number;
 };
 
 type SloveniaResult = {
     currency: string;
     gross: number;
     net: number;
+    meal: number;
+    commuting: number;
     net_with_allowances: number;
+    health_contribution: number;
     payout: number;
     car_benefit: number;
+    employee_contributions: number;
+    income_tax: number;
+    employer_contributions: number;
     monthly_cost: number;
+    holiday_allowance: number;
+    winter_allowance: number;
     annual_cost: number;
     annual_payout: number;
     employee_share: number;
     below_minimum_base: boolean;
+    employee_contribution_lines: ContributionLine[];
+    employer_contribution_lines: ContributionLine[];
     sections: Section[];
+};
+
+type Offer = {
+    amount: number;
+    current: boolean;
+    gross: number;
+    employee_contributions: number;
+    income_tax: number;
+    allowances: number;
+    health_contribution: number;
+    payout: number;
+    employer_contributions: number;
+    monthly_cost: number;
+    annual_cost: number;
 };
 
 type UnitedKingdomInput = {
@@ -74,23 +105,52 @@ type UnitedKingdomInput = {
 
 type UnitedKingdomResult = {
     currency: string;
+    tax_year: string;
+    income: number;
+    deduction: number;
     profit: number;
+    income_tax: number;
+    class_4: number;
+    class_2: number;
+    student_loans: number;
     bill: number;
+    payment_on_account: number;
     due_january: number;
     due_january_year: number;
-    payment_on_account: number;
+    take_home: number;
     monthly_set_aside: number;
     monthly_take_home: number;
     effective_rate: number;
-    class_2_treated_as_paid: boolean;
     sections: Section[];
 };
 
+type CountrySide = {
+    currency: string;
+    gross: number;
+    kept: number;
+    kept_monthly: number;
+    kept_in_euros: number;
+    taken_share: number;
+    due_january?: number;
+    due_january_year?: number;
+    parts: Array<{ key: string; label: string; amount: number }>;
+};
+
+type Comparison = {
+    annual_income: number;
+    eur_per_gbp: number;
+    income_in_pounds: number;
+    slovenia: CountrySide;
+    united_kingdom: CountrySide;
+    difference: number;
+};
+
 type Props = {
-    country: Country;
+    country: View;
     slovenia: {
         input: SloveniaInput;
         result: SloveniaResult;
+        offers: { step: number; rows: Offer[]; annual_cost_per_step: number };
         parameters: {
             year: number;
             meal_allowance_limit: number;
@@ -115,9 +175,42 @@ type Props = {
             }>;
         };
     };
+    comparison: {
+        input: { annual_income: number };
+        result: Comparison;
+    };
 };
 
 type Draft<T> = { [K in keyof T]: T[K] extends boolean ? boolean : string };
+
+/** One colour per money destination, from the chart series (both themes). */
+const TONES: Record<Tone, { fill: string; ink: string; tint: string }> = {
+    you: {
+        fill: 'bg-chart-1',
+        ink: 'text-white',
+        tint: 'bg-chart-1/14 dark:bg-chart-1/18',
+    },
+    tax: {
+        fill: 'bg-chart-3',
+        ink: 'text-[#3d2600]',
+        tint: 'bg-chart-3/14 dark:bg-chart-3/18',
+    },
+    social: {
+        fill: 'bg-chart-4',
+        ink: 'text-[#10283a]',
+        tint: 'bg-chart-4/14 dark:bg-chart-4/18',
+    },
+    employer: {
+        fill: 'bg-chart-5',
+        ink: 'text-[#1f2622]',
+        tint: 'bg-chart-5/14 dark:bg-chart-5/18',
+    },
+    other: {
+        fill: 'bg-chart-5',
+        ink: 'text-[#1f2622]',
+        tint: 'bg-chart-5/14 dark:bg-chart-5/18',
+    },
+};
 
 const inputClasses =
     'amount h-11 w-full rounded-lg border border-control/70 bg-card px-3.5 text-base text-foreground placeholder:text-muted-foreground aria-invalid:border-destructive';
@@ -155,6 +248,19 @@ function formatRate(rate: number, locale: string): string {
     return `${(rate * 100).toLocaleString(locale, { maximumFractionDigits: 2 })} %`;
 }
 
+function Swatch({ tone, className }: { tone: Tone; className?: string }) {
+    return (
+        <span
+            aria-hidden
+            className={cn(
+                'inline-block size-2.5 shrink-0 rounded-[3px]',
+                TONES[tone].fill,
+                className,
+            )}
+        />
+    );
+}
+
 function Segmented<T extends string>({
     label,
     value,
@@ -180,7 +286,7 @@ function Segmented<T extends string>({
                     aria-checked={value === option.value}
                     onClick={() => onChange(option.value)}
                     className={cn(
-                        'h-9 rounded-lg px-3.5 text-[15px] font-medium transition-colors',
+                        'h-9 rounded-lg px-3.5 text-[15px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                         value === option.value
                             ? 'bg-card text-foreground ring-1 ring-border'
                             : 'text-muted-foreground hover:text-foreground',
@@ -310,75 +416,528 @@ function CheckField({
     );
 }
 
-function Breakdown({
-    sections,
+type FlowPart = {
+    key: string;
+    tone: Tone;
+    label: string;
+    amount: number;
+    note?: string;
+};
+
+/**
+ * The signature: everything in the total split into coloured segments, one per money
+ * destination, with the share printed inside when it fits and a legend of amounts below.
+ */
+function MoneyFlow({
+    parts,
     currency,
+    className,
 }: {
-    sections: Section[];
+    parts: FlowPart[];
     currency: string;
+    className?: string;
 }) {
     const locale = useLocale();
+    const shown = parts.filter((part) => part.amount > 0);
+    const total = shown.reduce((sum, part) => sum + part.amount, 0);
+    const share = (amount: number): number => (total > 0 ? amount / total : 0);
 
     return (
-        <div className="space-y-7">
-            {sections.map((section) => (
-                <div key={section.title}>
-                    <h3 className="mb-1 text-sm font-medium tracking-[0.1em] text-muted-foreground uppercase">
-                        {section.title}
-                    </h3>
-                    <dl>
-                        {section.lines.map((line, index) => (
-                            <div
-                                key={`${line.label}-${index}`}
-                                className={cn(
-                                    'flex items-baseline justify-between gap-4 py-2 text-[15px]',
-                                    line.total &&
-                                        'border-t border-border font-medium text-foreground',
-                                    line.muted && 'text-muted-foreground',
-                                )}
-                            >
-                                <dt
-                                    className={cn(
-                                        'min-w-0',
-                                        !line.total &&
-                                            !line.muted &&
-                                            'text-foreground',
-                                    )}
-                                >
-                                    {line.label}
-                                    {line.rate !== undefined ? (
-                                        <span className="ml-2 text-sm text-muted-foreground amount">
-                                            {formatRate(line.rate, locale)}
-                                        </span>
-                                    ) : null}
-                                </dt>
-                                <dd
-                                    className={cn(
-                                        'shrink-0 amount',
-                                        line.muted
-                                            ? 'text-muted-foreground'
-                                            : amountTone(line.amount, false),
-                                    )}
-                                >
-                                    {formatMoney(line.amount, currency, locale)}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                </div>
-            ))}
+        <div className={className}>
+            <div
+                className="flex h-12 gap-[3px] tablet:h-14"
+                role="img"
+                aria-label={shown
+                    .map(
+                        (part) =>
+                            `${part.label} ${formatRate(share(part.amount), locale)}`,
+                    )
+                    .join(', ')}
+            >
+                {shown.map((part) => (
+                    <div
+                        key={part.key}
+                        className={cn(
+                            'flex min-w-1.5 items-center overflow-hidden rounded-md px-2.5 text-sm font-medium whitespace-nowrap transition-[flex-grow] duration-300 ease-out first:rounded-l-lg last:rounded-r-lg',
+                            TONES[part.tone].fill,
+                            TONES[part.tone].ink,
+                            share(part.amount) < 0.2 &&
+                                'max-tablet:text-transparent',
+                        )}
+                        style={{ flexGrow: part.amount, flexBasis: 0 }}
+                    >
+                        {share(part.amount) >= 0.08
+                            ? `${Math.round(share(part.amount) * 100)} %`
+                            : null}
+                    </div>
+                ))}
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 tablet:grid-cols-4">
+                {shown.map((part) => (
+                    <div key={part.key} className="min-w-0">
+                        <dt className="flex items-start gap-2 text-sm text-hero-muted [&>span:first-child]:mt-1">
+                            <Swatch tone={part.tone} />
+                            <span className="leading-tight">{part.label}</span>
+                        </dt>
+                        <dd className="mt-0.5 text-base font-medium amount">
+                            {formatMoney(part.amount, currency, locale)}
+                        </dd>
+                        {part.note ? (
+                            <dd className="text-sm text-hero-muted">
+                                {part.note}
+                            </dd>
+                        ) : null}
+                    </div>
+                ))}
+            </dl>
         </div>
     );
 }
 
-function HeroStat({ label, value }: { label: string; value: string }) {
+function Rows({ lines, currency }: { lines: Line[]; currency: string }) {
+    const locale = useLocale();
+
     return (
-        <div>
+        <dl>
+            {lines.map((line, index) => (
+                <div
+                    key={`${line.label}-${index}`}
+                    className={cn(
+                        'flex items-baseline justify-between gap-4 py-2 text-[15px]',
+                        line.total && 'border-t border-border font-medium',
+                        line.muted && 'text-muted-foreground',
+                    )}
+                >
+                    <dt
+                        className={cn(
+                            'min-w-0',
+                            !line.muted && 'text-foreground',
+                        )}
+                    >
+                        {line.label}
+                        {line.rate !== undefined ? (
+                            <span className="ml-2 text-sm text-muted-foreground amount">
+                                {formatRate(line.rate, locale)}
+                            </span>
+                        ) : null}
+                    </dt>
+                    <dd
+                        className={cn(
+                            'shrink-0 amount',
+                            line.muted
+                                ? 'text-muted-foreground'
+                                : amountTone(line.amount, false),
+                        )}
+                    >
+                        {formatMoney(line.amount, currency, locale)}
+                    </dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+function ColumnTitle({ tone, children }: { tone: Tone; children: ReactNode }) {
+    return (
+        <h3 className="mb-2 flex items-center gap-2 text-sm font-medium tracking-[0.08em] text-foreground uppercase">
+            <Swatch tone={tone} />
+            {children}
+        </h3>
+    );
+}
+
+/** The flow bar again, slim and unlabelled: each section's colour key. */
+function KeyBar({
+    parts,
+    className,
+}: {
+    parts: FlowPart[];
+    className?: string;
+}) {
+    return (
+        <MoneyBar
+            className={cn('h-2', className)}
+            parts={parts.map((part) => ({
+                key: part.key,
+                tone: part.tone,
+                amount: part.amount,
+            }))}
+        />
+    );
+}
+
+/** One tinted block per money destination, keyed by its flow colour. */
+function WhereItGoes({
+    flow,
+    columns,
+}: {
+    flow: FlowPart[];
+    columns: Array<{
+        tone: Tone;
+        title: string;
+        lines: Line[];
+        currency: string;
+    }>;
+}) {
+    return (
+        <Panel title="Where it goes">
+            <KeyBar parts={flow} className="-mt-1 mb-5" />
+            <div className="grid gap-3 desk:grid-cols-3">
+                {columns.map((column) => (
+                    <div
+                        key={column.title}
+                        className={cn(
+                            'min-w-0 rounded-xl px-4 py-3.5',
+                            TONES[column.tone].tint,
+                        )}
+                    >
+                        <ColumnTitle tone={column.tone}>
+                            {column.title}
+                        </ColumnTitle>
+                        <Rows lines={column.lines} currency={column.currency} />
+                    </div>
+                ))}
+            </div>
+        </Panel>
+    );
+}
+
+function Breakdown({
+    title,
+    flow,
+    sections,
+    currency,
+}: {
+    title: string;
+    flow: FlowPart[];
+    sections: Section[];
+    currency: string;
+}) {
+    return (
+        <Panel title={title}>
+            <KeyBar parts={flow} className="-mt-1 mb-5" />
+            <div className="gap-3 desk:columns-2">
+                {sections.map((section) => (
+                    <div
+                        key={section.title}
+                        className={cn(
+                            'mb-3 break-inside-avoid rounded-xl px-4 py-3.5',
+                            section.tone
+                                ? TONES[section.tone].tint
+                                : 'bg-muted/70',
+                        )}
+                    >
+                        <h3 className="mb-1 flex items-center gap-2 text-sm font-medium tracking-[0.08em] text-foreground uppercase">
+                            {section.tone ? (
+                                <Swatch tone={section.tone} />
+                            ) : null}
+                            {section.title}
+                        </h3>
+                        <Rows lines={section.lines} currency={currency} />
+                    </div>
+                ))}
+            </div>
+        </Panel>
+    );
+}
+
+function HeroSide({
+    label,
+    value,
+    note,
+}: {
+    label: string;
+    value: string;
+    note?: string;
+}) {
+    return (
+        <div className="tablet:text-right">
             <p className="text-[15px] text-hero-muted">{label}</p>
-            <p className="mt-1 text-[1.375rem] leading-tight font-light amount tablet:text-[1.75rem]">
+            <p className="mt-0.5 text-[1.75rem] leading-tight font-light amount">
                 {value}
             </p>
+            {note ? (
+                <p className="text-sm text-hero-muted amount">{note}</p>
+            ) : null}
         </div>
+    );
+}
+
+function Hero({
+    label,
+    figure,
+    side,
+    children,
+}: {
+    label: string;
+    figure: string;
+    side: ReactNode;
+    children: ReactNode;
+}) {
+    return (
+        <section className="rounded-card bg-hero p-5 text-hero-foreground tablet:p-8">
+            <div className="flex flex-col gap-4 tablet:flex-row tablet:items-start tablet:justify-between">
+                <div className="@container min-w-0 flex-1">
+                    <p className="text-lg text-hero-muted">{label}</p>
+                    <HeroFigure value={figure} />
+                </div>
+                {side}
+            </div>
+            {children}
+        </section>
+    );
+}
+
+function OffersTable({
+    flow,
+    offers,
+    mode,
+    step,
+    onStep,
+}: {
+    flow: FlowPart[];
+    offers: Props['slovenia']['offers'];
+    mode: SloveniaInput['mode'];
+    step: string;
+    onStep: (step: string) => void;
+}) {
+    const locale = useLocale();
+    const [turnoverShare, setTurnoverShare] = useState('3.5');
+    const share = Number(turnoverShare) / 100;
+    const euro = (amount: number, sign: 'auto' | 'never' = 'auto'): string =>
+        formatMoney(amount, 'EUR', locale, sign);
+    const whole = (amount: number): string =>
+        euro(amount).replace(/[.,]00(?=\D*$)/, '');
+    const compact = (amount: number): string =>
+        new Intl.NumberFormat(locale, {
+            style: 'currency',
+            currency: 'EUR',
+            notation: 'compact',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        }).format(amount);
+    const current =
+        offers.rows.find((offer) => offer.current) ?? offers.rows[0];
+    const rows: Array<{
+        label: string;
+        tone?: Tone;
+        value: (offer: Offer) => number;
+        total?: boolean;
+        format?: 'compact';
+    }> = [
+        { label: 'Gross salary', value: (offer) => offer.gross },
+        {
+            label: 'Your contributions',
+            tone: 'social',
+            value: (offer) => -offer.employee_contributions,
+        },
+        {
+            label: 'Income tax',
+            tone: 'tax',
+            value: (offer) => -offer.income_tax,
+        },
+        { label: 'Meal and commuting', value: (offer) => offer.allowances },
+        {
+            label: 'Health (OZP)',
+            tone: 'social',
+            value: (offer) => -offer.health_contribution,
+        },
+        {
+            label: 'To your account',
+            tone: 'you',
+            value: (offer) => offer.payout,
+            total: true,
+        },
+        {
+            label: 'Employer contributions',
+            tone: 'employer',
+            value: (offer) => offer.employer_contributions,
+        },
+        {
+            label: 'Employer cost a month',
+            value: (offer) => offer.monthly_cost,
+            total: true,
+        },
+        {
+            label: 'Employer cost a year',
+            value: (offer) => offer.annual_cost,
+            total: true,
+        },
+        {
+            label: `Turnover to cover it at ${turnoverShare} %`,
+            value: (offer) => offer.annual_cost / share,
+            format: 'compact',
+        },
+    ];
+
+    return (
+        <Panel
+            title="Compare offers"
+            action={
+                <label className="flex items-center gap-2 text-[15px] text-muted-foreground">
+                    Step
+                    <select
+                        value={step}
+                        onChange={(event) => onStep(event.target.value)}
+                        className={cn(selectClasses, 'h-10 w-auto')}
+                    >
+                        {[50, 100, 250, 500].map((value) => (
+                            <option key={value} value={String(value)}>
+                                {whole(value)}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            }
+        >
+            <KeyBar parts={flow} className="-mt-1 mb-5" />
+            <div className="mb-5 grid gap-3 tablet:grid-cols-3">
+                <div
+                    className={cn(
+                        'rounded-xl px-4 py-3.5',
+                        TONES.employer.tint,
+                    )}
+                >
+                    <p className="text-sm text-muted-foreground">
+                        Your offer costs the employer
+                    </p>
+                    <p className="mt-1 text-[1.375rem] leading-tight font-light amount">
+                        {current ? euro(current.annual_cost) : '–'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">a year</p>
+                </div>
+                <div className={cn('rounded-xl px-4 py-3.5', TONES.tax.tint)}>
+                    <p className="text-sm text-muted-foreground">
+                        Each {whole(offers.step)} step costs
+                    </p>
+                    <p className="mt-1 text-[1.375rem] leading-tight font-light amount">
+                        {euro(offers.annual_cost_per_step)}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                        a year more for the employer
+                    </p>
+                </div>
+                <div className={cn('rounded-xl px-4 py-3.5', TONES.you.tint)}>
+                    <label
+                        htmlFor="turnover-share"
+                        className="block text-sm text-muted-foreground"
+                    >
+                        Project turnover that covers it
+                    </label>
+                    <p className="mt-1 text-[1.375rem] leading-tight font-light amount">
+                        {current ? euro(current.annual_cost / share) : '–'}
+                    </p>
+                    <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                        a year at
+                        <select
+                            id="turnover-share"
+                            value={turnoverShare}
+                            onChange={(event) =>
+                                setTurnoverShare(event.target.value)
+                            }
+                            className="h-7 rounded-md border border-control/70 bg-card px-1.5 text-sm text-foreground"
+                        >
+                            {['2.5', '3', '3.5', '4', '5'].map((value) => (
+                                <option key={value} value={value}>
+                                    {value} %
+                                </option>
+                            ))}
+                        </select>
+                        of it
+                    </p>
+                </div>
+            </div>
+            <div className="-mx-5 overflow-x-auto px-5 tablet:-mx-6 tablet:px-6">
+                <table className="w-full min-w-[38rem] text-[15px]">
+                    <caption className="sr-only">
+                        {mode === 'net' ? 'Net' : 'Gross'} offers around yours,
+                        with the employer's cost
+                    </caption>
+                    <thead>
+                        <tr>
+                            <th
+                                scope="col"
+                                className="py-2 pr-3 text-left font-normal text-muted-foreground"
+                            >
+                                {mode === 'net' ? 'Net pay' : 'Gross salary'}
+                            </th>
+                            {offers.rows.map((offer) => (
+                                <th
+                                    key={offer.amount}
+                                    scope="col"
+                                    className={cn(
+                                        'px-2 py-2 text-right font-medium amount',
+                                        offer.current &&
+                                            'rounded-t-lg bg-accent text-accent-foreground',
+                                    )}
+                                >
+                                    {whole(offer.amount)}
+                                    {offer.current ? (
+                                        <span className="block text-xs font-normal">
+                                            yours
+                                        </span>
+                                    ) : null}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map((row) => (
+                            <tr
+                                key={row.label}
+                                className={cn(
+                                    'border-t border-border',
+                                    row.total && 'font-medium',
+                                )}
+                            >
+                                <th
+                                    scope="row"
+                                    className="py-2.5 pr-3 text-left font-[inherit] whitespace-nowrap"
+                                >
+                                    <span className="flex items-center gap-2">
+                                        {row.tone ? (
+                                            <Swatch tone={row.tone} />
+                                        ) : (
+                                            <span
+                                                className="w-2.5"
+                                                aria-hidden
+                                            />
+                                        )}
+                                        {row.label}
+                                    </span>
+                                </th>
+                                {offers.rows.map((offer) => (
+                                    <td
+                                        key={offer.amount}
+                                        className={cn(
+                                            'px-2 py-2.5 text-right amount',
+                                            amountTone(row.value(offer), false),
+                                            offer.current && 'bg-accent/60',
+                                        )}
+                                    >
+                                        {row.format === 'compact'
+                                            ? compact(row.value(offer))
+                                            : euro(row.value(offer))}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </Panel>
+    );
+}
+
+function Notes({ items }: { items: ReactNode[] }) {
+    return (
+        <Panel title="How this is worked out">
+            <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-muted-foreground marker:text-border">
+                {items.map((item, index) => (
+                    <li key={index}>{item}</li>
+                ))}
+            </ul>
+        </Panel>
     );
 }
 
@@ -429,7 +988,7 @@ function SloveniaForm({
                 hint={
                     draft.mode === 'net'
                         ? draft.health_contribution_from_target
-                            ? 'Net salary with meal and commuting allowances, before the health contribution.'
+                            ? 'Net salary with meal and commuting, before the health contribution.'
                             : 'What reaches your account, after the health contribution.'
                         : undefined
                 }
@@ -499,7 +1058,7 @@ function SloveniaForm({
             <div className="grid grid-cols-2 gap-4 border-t border-border pt-5">
                 <NumberField
                     id="si-meal"
-                    label="Meal allowance per day"
+                    label="Meal per day"
                     value={draft.meal_per_day}
                     onChange={(value) => set('meal_per_day', value)}
                     suffix="€"
@@ -515,20 +1074,20 @@ function SloveniaForm({
                 />
                 <NumberField
                     id="si-commuting"
-                    label="Commuting per month"
+                    label="Commuting a month"
                     value={draft.commuting}
                     onChange={(value) => set('commuting', value)}
                     suffix="€"
-                    hint={`At least ${euro(parameters.commuting_allowance_minimum)} is tax-free.`}
+                    hint={`${euro(parameters.commuting_allowance_minimum)} is always tax-free.`}
                     error={errors['si.commuting']}
                 />
                 <NumberField
                     id="si-holiday"
-                    label="Holiday allowance per year"
+                    label="Holiday allowance"
                     value={draft.holiday_allowance}
                     onChange={(value) => set('holiday_allowance', value)}
                     suffix="€"
-                    hint={`At least ${euro(parameters.minimum_wage)}; tax-free up to ${euro(parameters.average_monthly_salary)}.`}
+                    hint={`A year; tax-free up to ${euro(parameters.average_monthly_salary)}.`}
                     error={errors['si.holiday_allowance']}
                 />
             </div>
@@ -546,7 +1105,7 @@ function SloveniaForm({
                         <div className="grid grid-cols-2 gap-4">
                             <NumberField
                                 id="si-car-value"
-                                label="Purchase price with VAT"
+                                label="Price with VAT"
                                 value={draft.car_value}
                                 onChange={(value) => set('car_value', value)}
                                 suffix="€"
@@ -618,7 +1177,7 @@ function UnitedKingdomForm({
 }) {
     const locale = useLocale();
     const pound = (amount: number): string =>
-        formatMoney(amount, 'GBP', locale).replace(/\.00$/, '');
+        formatMoney(amount, 'GBP', locale).replace(/[.,]00(?=\D*$)/, '');
 
     return (
         <div className="space-y-5">
@@ -626,7 +1185,7 @@ function UnitedKingdomForm({
             <div className="grid grid-cols-2 gap-4">
                 <NumberField
                     id="uk-income"
-                    label="Income per month"
+                    label="Income a month"
                     value={draft.monthly_income}
                     onChange={(value) => set('monthly_income', value)}
                     suffix="£"
@@ -634,7 +1193,7 @@ function UnitedKingdomForm({
                 />
                 <NumberField
                     id="uk-expenses"
-                    label="Expenses per month"
+                    label="Expenses a month"
                     value={draft.monthly_expenses}
                     onChange={(value) => set('monthly_expenses', value)}
                     suffix="£"
@@ -647,16 +1206,46 @@ function UnitedKingdomForm({
                 checked={draft.use_trading_allowance}
                 onChange={(checked) => set('use_trading_allowance', checked)}
             />
+            <UnitedKingdomExtras
+                draft={draft}
+                set={set}
+                parameters={parameters}
+                errors={errors}
+            />
+        </div>
+    );
+}
+
+/** The UK settings the comparison also uses: pension, student loans, Class 2, first year. */
+function UnitedKingdomExtras({
+    draft,
+    set,
+    parameters,
+    errors,
+}: {
+    draft: Draft<UnitedKingdomInput>;
+    set: <K extends keyof UnitedKingdomInput>(
+        key: K,
+        value: Draft<UnitedKingdomInput>[K],
+    ) => void;
+    parameters: Props['unitedKingdom']['parameters'];
+    errors: Record<string, string>;
+}) {
+    const locale = useLocale();
+    const pound = (amount: number): string =>
+        formatMoney(amount, 'GBP', locale).replace(/[.,]00(?=\D*$)/, '');
+
+    return (
+        <>
             <NumberField
                 id="uk-pension"
-                label="Personal pension contributions per year"
+                label="Personal pension contributions a year"
                 value={draft.pension_contributions}
                 onChange={(value) => set('pension_contributions', value)}
                 suffix="£"
                 hint="Gross amount, with basic rate relief added by the provider."
                 error={errors['uk.pension_contributions']}
             />
-
             <div className="space-y-4 border-t border-border pt-5">
                 <Field id="uk-student-loan" label="Student loan">
                     <select
@@ -682,12 +1271,11 @@ function UnitedKingdomForm({
                     onChange={(checked) => set('postgraduate_loan', checked)}
                 />
             </div>
-
             <div className="space-y-4 border-t border-border pt-5">
                 <CheckField
                     id="uk-class-2"
                     label="Pay voluntary Class 2 National Insurance"
-                    hint={`Only counts when profit is under ${pound(parameters.small_profits_threshold)}; above it your record is protected anyway.`}
+                    hint={`Only counts when profit is under ${pound(parameters.small_profits_threshold)}.`}
                     checked={draft.voluntary_class_2}
                     onChange={(checked) => set('voluntary_class_2', checked)}
                 />
@@ -699,6 +1287,533 @@ function UnitedKingdomForm({
                     onChange={(checked) => set('first_year', checked)}
                 />
             </div>
+        </>
+    );
+}
+
+function SloveniaView({
+    part,
+    slovenia,
+    step,
+    onStep,
+}: {
+    part: Part;
+    slovenia: Props['slovenia'];
+    step: string;
+    onStep: (step: string) => void;
+}) {
+    const locale = useLocale();
+    const si = slovenia.result;
+    const euro = (amount: number): string =>
+        formatMoney(amount, si.currency, locale);
+
+    const otherContributions = si.employee_contribution_lines
+        .slice(2)
+        .reduce((sum, item) => sum + item.amount, 0);
+
+    const flow: FlowPart[] = [
+        {
+            key: 'you',
+            tone: 'you',
+            label: 'To you',
+            amount: si.payout,
+        },
+        {
+            key: 'tax',
+            tone: 'tax',
+            label: 'Income tax',
+            amount: si.income_tax,
+        },
+        {
+            key: 'social',
+            tone: 'social',
+            label: 'Your contributions',
+            amount: si.employee_contributions + si.health_contribution,
+            note: `with ${euro(si.health_contribution)} OZP`,
+        },
+        {
+            key: 'employer',
+            tone: 'employer',
+            label: 'Employer contributions',
+            amount: si.employer_contributions,
+        },
+    ];
+
+    if (part === 'hero') {
+        return (
+            <Hero
+                label="To your account each month"
+                figure={euro(si.payout)}
+                side={
+                    <HeroSide
+                        label="Employer spends"
+                        value={euro(si.monthly_cost)}
+                        note={`${euro(si.annual_cost)} a year`}
+                    />
+                }
+            >
+                <MoneyFlow
+                    className="mt-6 border-t border-hero-foreground/15 pt-6"
+                    currency={si.currency}
+                    parts={flow}
+                />
+            </Hero>
+        );
+    }
+
+    return (
+        <>
+            {si.below_minimum_base ? (
+                <p className="rounded-xl bg-warning-surface px-4 py-3 text-[15px] text-warning">
+                    The pay is below the minimum base for contributions, so the
+                    employer also pays contributions on the difference.
+                </p>
+            ) : null}
+            <WhereItGoes
+                flow={flow}
+                columns={[
+                    {
+                        tone: 'you',
+                        title: 'Your pay',
+                        currency: si.currency,
+                        lines: [
+                            { label: 'Gross salary', amount: si.gross },
+                            { label: 'Net salary', amount: si.net },
+                            {
+                                label: 'Meal and commuting',
+                                amount: si.meal + si.commuting,
+                            },
+                            {
+                                label: 'Health contribution (OZP)',
+                                amount: -si.health_contribution,
+                            },
+                            {
+                                label: 'To your account',
+                                amount: si.payout,
+                                total: true,
+                            },
+                        ],
+                    },
+                    {
+                        tone: 'tax',
+                        title: 'Taken by the state',
+                        currency: si.currency,
+                        lines: [
+                            {
+                                label: 'Pension',
+                                amount: -(
+                                    si.employee_contribution_lines[0]?.amount ??
+                                    0
+                                ),
+                            },
+                            {
+                                label: 'Health',
+                                amount: -(
+                                    si.employee_contribution_lines[1]?.amount ??
+                                    0
+                                ),
+                            },
+                            {
+                                label: 'Other contributions',
+                                amount: -otherContributions,
+                            },
+                            { label: 'Income tax', amount: -si.income_tax },
+                            {
+                                label: 'From your gross',
+                                amount: -(
+                                    si.employee_contributions + si.income_tax
+                                ),
+                                total: true,
+                            },
+                        ],
+                    },
+                    {
+                        tone: 'employer',
+                        title: 'Employer adds',
+                        currency: si.currency,
+                        lines: [
+                            {
+                                label: 'Contributions',
+                                amount: si.employer_contributions,
+                            },
+                            {
+                                label: 'Meal and commuting',
+                                amount: si.meal + si.commuting,
+                            },
+                            {
+                                label: 'Holiday, a year',
+                                amount: si.holiday_allowance,
+                                muted: true,
+                            },
+                            {
+                                label: 'Winter, a year',
+                                amount: si.winter_allowance,
+                                muted: true,
+                            },
+                            {
+                                label: 'Cost a year',
+                                amount: si.annual_cost,
+                                total: true,
+                            },
+                        ],
+                    },
+                ]}
+            />
+            <OffersTable
+                flow={flow}
+                offers={slovenia.offers}
+                mode={slovenia.input.mode}
+                step={step}
+                onStep={onStep}
+            />
+            <Breakdown
+                flow={flow}
+                title="Full payslip"
+                sections={si.sections}
+                currency={si.currency}
+            />
+            <Notes
+                items={[
+                    `Income tax is withheld monthly at 1/12 of the ${slovenia.parameters.year} scale, with the general allowance and any dependants.`,
+                    'Meal and commuting are paid on top of the net salary, free of tax and contributions.',
+                    'Holiday and winter allowances are free of tax and contributions within their limits, so they cost the employer exactly what you receive.',
+                    `Of everything the employer spends in a year, ${formatRate(si.employee_share, locale)} reaches your account.`,
+                    'Company car running costs, equipment and office costs are not included.',
+                ]}
+            />
+        </>
+    );
+}
+
+function UnitedKingdomView({
+    part,
+    unitedKingdom,
+}: {
+    part: Part;
+    unitedKingdom: Props['unitedKingdom'];
+}) {
+    const locale = useLocale();
+    const uk = unitedKingdom.result;
+    const pound = (amount: number): string =>
+        formatMoney(amount, uk.currency, locale);
+
+    const flow: FlowPart[] = [
+        {
+            key: 'you',
+            tone: 'you',
+            label: 'You keep',
+            amount: uk.take_home,
+        },
+        {
+            key: 'tax',
+            tone: 'tax',
+            label: 'Income tax',
+            amount: uk.income_tax,
+        },
+        {
+            key: 'social',
+            tone: 'social',
+            label: 'National Insurance',
+            amount: uk.class_4 + uk.class_2,
+        },
+        {
+            key: 'other',
+            tone: 'other',
+            label: 'Student loans',
+            amount: uk.student_loans,
+        },
+    ];
+
+    if (part === 'hero') {
+        return (
+            <Hero
+                label={`Tax to pay for ${uk.tax_year}`}
+                figure={pound(uk.bill)}
+                side={
+                    <HeroSide
+                        label="Left after tax"
+                        value={pound(uk.monthly_take_home)}
+                        note={`a month · ${pound(uk.take_home)} a year`}
+                    />
+                }
+            >
+                <MoneyFlow
+                    className="mt-6 border-t border-hero-foreground/15 pt-6"
+                    currency={uk.currency}
+                    parts={flow}
+                />
+            </Hero>
+        );
+    }
+
+    return (
+        <>
+            <WhereItGoes
+                flow={flow}
+                columns={[
+                    {
+                        tone: 'you',
+                        title: 'Your profit',
+                        currency: uk.currency,
+                        lines: [
+                            { label: 'Income', amount: uk.income },
+                            {
+                                label: 'Expenses or allowance',
+                                amount: -uk.deduction,
+                            },
+                            {
+                                label: 'Taxable profit',
+                                amount: uk.profit,
+                                total: true,
+                            },
+                        ],
+                    },
+                    {
+                        tone: 'tax',
+                        title: 'Tax and NI',
+                        currency: uk.currency,
+                        lines: [
+                            { label: 'Income tax', amount: -uk.income_tax },
+                            {
+                                label: 'National Insurance',
+                                amount: -(uk.class_4 + uk.class_2),
+                            },
+                            ...(uk.student_loans > 0
+                                ? [
+                                      {
+                                          label: 'Student loans',
+                                          amount: -uk.student_loans,
+                                      },
+                                  ]
+                                : []),
+                            {
+                                label: 'Bill for the year',
+                                amount: -uk.bill,
+                                total: true,
+                            },
+                        ],
+                    },
+                    {
+                        tone: 'social',
+                        title: 'When to pay',
+                        currency: uk.currency,
+                        lines: [
+                            {
+                                label: `By 31 January ${uk.due_january_year}`,
+                                amount: uk.due_january,
+                            },
+                            {
+                                label: `By 31 July ${uk.due_january_year}`,
+                                amount: uk.payment_on_account,
+                            },
+                            {
+                                label: 'Set aside a month',
+                                amount: uk.monthly_set_aside,
+                                total: true,
+                            },
+                        ],
+                    },
+                ]}
+            />
+            <Breakdown
+                flow={flow}
+                title="Tax calculation"
+                sections={uk.sections}
+                currency={uk.currency}
+            />
+            <Notes
+                items={[
+                    `Income tax and Class 4 National Insurance use the ${uk.tax_year} rates for ${unitedKingdom.parameters.region}; Scotland has its own income tax bands.`,
+                    `All of it is paid through Self Assessment, not monthly; ${formatRate(uk.effective_rate, locale)} of your profit goes on tax.`,
+                    'When the bill is over £1,000, HMRC also asks for two payments on account towards the next year, each half of this year’s tax and Class 4.',
+                    'Income from other jobs, savings or property is not included.',
+                ]}
+            />
+        </>
+    );
+}
+
+function CountryCard({
+    title,
+    period,
+    band,
+    side,
+    footnote,
+}: {
+    title: string;
+    period: string;
+    band: string;
+    side: CountrySide;
+    footnote: string;
+}) {
+    const locale = useLocale();
+    const money = (amount: number): string =>
+        formatMoney(amount, side.currency, locale);
+    const tones: Tone[] = ['social', 'tax', 'other'];
+    const partTone = (key: string, index: number): Tone =>
+        key === 'income_tax'
+            ? 'tax'
+            : key === 'contributions' || key === 'national_insurance'
+              ? 'social'
+              : (tones[index] ?? 'other');
+
+    return (
+        <section className="overflow-hidden rounded-card border border-border bg-card">
+            <div
+                className={cn(
+                    'flex items-center justify-between gap-4 px-5 py-4 tablet:px-6',
+                    band,
+                )}
+            >
+                <h2 className="text-lg font-medium">{title}</h2>
+                <span className="text-[15px] opacity-85">{period}</span>
+            </div>
+            <div className="p-5 tablet:p-6">
+                <div className="@container">
+                    <p className="text-[15px] text-muted-foreground">
+                        You keep a year
+                    </p>
+                    <p className="mt-1 text-[length:min(2.75rem,calc(100cqi/8))] leading-none font-light tracking-[-0.02em] whitespace-nowrap amount">
+                        {money(side.kept)}
+                    </p>
+                </div>
+                <p className="mt-2 text-[15px] text-muted-foreground">
+                    <span className="amount">{money(side.kept_monthly)}</span> a
+                    month
+                    {side.currency !== 'EUR' ? (
+                        <>
+                            {' '}
+                            ·{' '}
+                            <span className="amount">
+                                {formatMoney(side.kept_in_euros, 'EUR', locale)}
+                            </span>
+                        </>
+                    ) : null}{' '}
+                    ·{' '}
+                    <span className="font-medium text-foreground">
+                        {formatRate(side.taken_share, locale)}
+                    </span>{' '}
+                    taken
+                </p>
+                <MoneyBar
+                    parts={[
+                        { key: 'kept', tone: 'you' as Tone, amount: side.kept },
+                        ...side.parts.map((part, index) => ({
+                            key: part.key,
+                            tone: partTone(part.key, index),
+                            amount: part.amount,
+                        })),
+                    ]}
+                />
+                <dl className="mt-3">
+                    {side.parts.map((part, index) => (
+                        <div
+                            key={part.key}
+                            className="flex items-baseline justify-between gap-4 py-2 text-[15px]"
+                        >
+                            <dt className="flex items-center gap-2">
+                                <Swatch tone={partTone(part.key, index)} />
+                                {part.label}
+                            </dt>
+                            <dd className="text-negative amount">
+                                {money(-part.amount)}
+                            </dd>
+                        </div>
+                    ))}
+                    <div className="flex items-baseline justify-between gap-4 border-t border-border py-2 text-[15px] font-medium">
+                        <dt className="flex items-center gap-2">
+                            <Swatch tone="you" />
+                            Kept
+                        </dt>
+                        <dd className="amount">{money(side.kept)}</dd>
+                    </div>
+                </dl>
+                <Muted className="mt-3">{footnote}</Muted>
+            </div>
+        </section>
+    );
+}
+
+function MoneyBar({
+    parts,
+    className,
+}: {
+    parts: Array<{ key: string; tone: Tone; amount: number }>;
+    className?: string;
+}) {
+    return (
+        <div className={cn('mt-5 flex h-3.5 gap-[3px]', className)} aria-hidden>
+            {parts
+                .filter((part) => part.amount > 0)
+                .map((part) => (
+                    <span
+                        key={part.key}
+                        className={cn(
+                            'min-w-1.5 rounded-[4px] transition-[flex-grow] duration-300 ease-out',
+                            TONES[part.tone].fill,
+                        )}
+                        style={{ flexGrow: part.amount, flexBasis: 0 }}
+                    />
+                ))}
+        </div>
+    );
+}
+
+function CompareView({
+    part,
+    comparison,
+    unitedKingdom,
+}: {
+    part: Part;
+    comparison: Comparison;
+    unitedKingdom: Props['unitedKingdom'];
+}) {
+    const locale = useLocale();
+    const euro = (amount: number): string => formatMoney(amount, 'EUR', locale);
+    const ukAhead = comparison.difference >= 0;
+
+    if (part === 'hero') {
+        return (
+            <Hero
+                label={`For ${euro(comparison.annual_income)} a year, ${ukAhead ? 'the UK' : 'Slovenia'} leaves you`}
+                figure={`${euro(Math.abs(comparison.difference))} more`}
+                side={
+                    <HeroSide
+                        label="Same income in pounds"
+                        value={formatMoney(
+                            comparison.income_in_pounds,
+                            'GBP',
+                            locale,
+                        )}
+                        note={`at ${comparison.eur_per_gbp.toLocaleString(locale, { maximumFractionDigits: 4 })} € per £, today`}
+                    />
+                }
+            >
+                <p className="mt-5 border-t border-hero-foreground/15 pt-4 text-[15px] text-hero-muted">
+                    Slovenian employee against UK sole trader: not like for
+                    like. The employee also gets paid holiday, sick pay and the
+                    employer’s share of social security.
+                </p>
+            </Hero>
+        );
+    }
+
+    return (
+        <div className="grid gap-5 desk:grid-cols-2 desk:gap-6">
+            <CountryCard
+                title="Slovenia · employee"
+                period="2026"
+                band="bg-chart-1 text-white"
+                side={comparison.slovenia}
+                footnote="Your years of service and dependants apply; meal, commuting and allowances are left out."
+            />
+            <CountryCard
+                title="United Kingdom · sole trader"
+                period={unitedKingdom.parameters.tax_year}
+                band="bg-[#3d6680] text-white"
+                side={comparison.united_kingdom}
+                footnote={`Self Assessment; ${formatMoney(comparison.united_kingdom.due_january ?? 0, 'GBP', locale)} due by 31 January ${comparison.united_kingdom.due_january_year} in the first year. Your own pension, no paid holiday.`}
+            />
         </div>
     );
 }
@@ -707,15 +1822,19 @@ export default function SalaryIndex({
     country,
     slovenia,
     unitedKingdom,
+    comparison,
 }: Props) {
     const locale = useLocale();
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
-    const [activeCountry, setActiveCountry] = useState<Country>(country);
+    const [view, setView] = useState<View>(country);
     const [sloveniaDraft, setSloveniaDraft] = useState(() =>
         toDraft(slovenia.input),
     );
     const [unitedKingdomDraft, setUnitedKingdomDraft] = useState(() =>
         toDraft(unitedKingdom.input),
+    );
+    const [comparisonDraft, setComparisonDraft] = useState(() =>
+        toDraft(comparison.input),
     );
     const firstRender = useRef(true);
 
@@ -730,21 +1849,28 @@ export default function SalaryIndex({
             router.get(
                 '/salary',
                 {
-                    country: activeCountry,
+                    country: view,
                     si: toQuery(sloveniaDraft),
                     uk: toQuery(unitedKingdomDraft),
+                    compare: toQuery(comparisonDraft),
                 },
                 {
                     preserveState: true,
                     preserveScroll: true,
                     replace: true,
-                    only: ['country', 'slovenia', 'unitedKingdom', 'errors'],
+                    only: [
+                        'country',
+                        'slovenia',
+                        'unitedKingdom',
+                        'comparison',
+                        'errors',
+                    ],
                 },
             );
         }, 350);
 
         return () => window.clearTimeout(timer);
-    }, [activeCountry, sloveniaDraft, unitedKingdomDraft]);
+    }, [view, sloveniaDraft, unitedKingdomDraft, comparisonDraft]);
 
     const setSlovenia = <K extends keyof SloveniaInput>(
         key: K,
@@ -755,156 +1881,84 @@ export default function SalaryIndex({
         value: Draft<UnitedKingdomInput>[K],
     ): void => setUnitedKingdomDraft((draft) => ({ ...draft, [key]: value }));
 
-    const si = slovenia.result;
-    const uk = unitedKingdom.result;
-
-    const countrySwitch = (
+    const viewSwitch = (
         <Segmented
             label="Country"
-            value={activeCountry}
-            onChange={setActiveCountry}
+            value={view}
+            onChange={setView}
             options={[
                 { value: 'si', label: 'Slovenia' },
                 { value: 'uk', label: 'United Kingdom' },
+                { value: 'compare', label: 'Compare' },
             ]}
         />
     );
 
-    const hero =
-        activeCountry === 'si' ? (
-            <section className="rounded-card bg-hero p-5 text-hero-foreground tablet:p-8">
-                <div className="@container">
-                    <p className="text-lg text-hero-muted">
-                        Paid to your account each month
-                    </p>
-                    <HeroFigure
-                        value={formatMoney(si.payout, si.currency, locale)}
-                    />
-                </div>
-                <div className="mt-5 grid grid-cols-2 gap-6 border-t border-hero-foreground/15 pt-4 tablet:mt-7 tablet:grid-cols-3 tablet:pt-5">
-                    <HeroStat
-                        label="Gross salary"
-                        value={formatMoney(si.gross, si.currency, locale)}
-                    />
-                    <HeroStat
-                        label="Employer cost a month"
-                        value={formatMoney(
-                            si.monthly_cost,
-                            si.currency,
-                            locale,
-                        )}
-                    />
-                    <HeroStat
-                        label="Employer cost a year"
-                        value={formatMoney(si.annual_cost, si.currency, locale)}
-                    />
-                </div>
-            </section>
+    const renderView = (part: Part): ReactNode =>
+        view === 'si' ? (
+            <SloveniaView
+                part={part}
+                slovenia={slovenia}
+                step={sloveniaDraft.offer_step}
+                onStep={(step) => setSlovenia('offer_step', step)}
+            />
+        ) : view === 'uk' ? (
+            <UnitedKingdomView part={part} unitedKingdom={unitedKingdom} />
         ) : (
-            <section className="rounded-card bg-hero p-5 text-hero-foreground tablet:p-8">
-                <div className="@container">
-                    <p className="text-lg text-hero-muted">
-                        Tax to pay for {unitedKingdom.parameters.tax_year}
-                    </p>
-                    <HeroFigure
-                        value={formatMoney(uk.bill, uk.currency, locale)}
-                    />
-                </div>
-                <div className="mt-5 grid grid-cols-2 gap-6 border-t border-hero-foreground/15 pt-4 tablet:mt-7 tablet:grid-cols-3 tablet:pt-5">
-                    <HeroStat
-                        label={`Due by 31 January ${uk.due_january_year}`}
-                        value={formatMoney(uk.due_january, uk.currency, locale)}
-                    />
-                    <HeroStat
-                        label="Set aside a month"
-                        value={formatMoney(
-                            uk.monthly_set_aside,
-                            uk.currency,
-                            locale,
-                        )}
-                    />
-                    <HeroStat
-                        label="Left after tax a month"
-                        value={formatMoney(
-                            uk.monthly_take_home,
-                            uk.currency,
-                            locale,
-                        )}
-                    />
-                </div>
-            </section>
+            <CompareView
+                part={part}
+                comparison={comparison.result}
+                unitedKingdom={unitedKingdom}
+            />
         );
 
-    const details =
-        activeCountry === 'si' ? (
-            <>
-                {si.below_minimum_base ? (
-                    <p className="rounded-xl bg-warning-surface px-4 py-3 text-[15px] text-warning">
-                        The pay is below the minimum base for contributions, so
-                        the employer also pays contributions on the difference.
-                    </p>
-                ) : null}
-                <Panel title="Payslip">
-                    <Breakdown sections={si.sections} currency={si.currency} />
-                </Panel>
-                <Panel title="How this is worked out">
-                    <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-muted-foreground">
-                        <li>
-                            Income tax is withheld monthly at 1/12 of the{' '}
-                            {slovenia.parameters.year} scale with the general
-                            allowance and any dependants.
-                        </li>
-                        <li>
-                            Meal and commuting allowances are paid on top of the
-                            net salary, free of tax and contributions.
-                        </li>
-                        <li>
-                            The holiday and winter allowances are free of tax
-                            and contributions within their limits, so they cost
-                            the employer exactly what you receive.
-                        </li>
-                        <li>
-                            Of everything the employer spends in a year,{' '}
-                            {formatRate(si.employee_share, locale)} reaches your
-                            account.
-                        </li>
-                        <li>
-                            Company car running costs, equipment and office
-                            costs are not included.
-                        </li>
-                    </ul>
-                </Panel>
-            </>
+    const descriptions: Record<View, string> = {
+        si: `Where every euro of a Slovenian salary goes, with ${slovenia.parameters.year} rates.`,
+        uk: `A UK sole trader’s Self Assessment bill for ${unitedKingdom.parameters.tax_year}, from monthly income.`,
+        compare: 'The same yearly income, taxed in Slovenia and in the UK.',
+    };
+
+    const form =
+        view === 'si' ? (
+            <SloveniaForm
+                draft={sloveniaDraft}
+                set={setSlovenia}
+                parameters={slovenia.parameters}
+                errors={errors}
+            />
+        ) : view === 'uk' ? (
+            <UnitedKingdomForm
+                draft={unitedKingdomDraft}
+                set={setUnitedKingdom}
+                parameters={unitedKingdom.parameters}
+                errors={errors}
+            />
         ) : (
-            <>
-                <Panel title="Tax calculation">
-                    <Breakdown sections={uk.sections} currency={uk.currency} />
-                </Panel>
-                <Panel title="How this is worked out">
-                    <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-muted-foreground">
-                        <li>
-                            Income tax and Class 4 National Insurance use the{' '}
-                            {unitedKingdom.parameters.tax_year} rates for{' '}
-                            {unitedKingdom.parameters.region}. Scotland has its
-                            own income tax bands.
-                        </li>
-                        <li>
-                            All of it is paid through Self Assessment, not
-                            monthly; {formatRate(uk.effective_rate, locale)} of
-                            your profit goes on tax.
-                        </li>
-                        <li>
-                            When the bill is over £1,000, HMRC also asks for two
-                            payments on account towards the next year, each half
-                            of this year's tax and Class 4.
-                        </li>
-                        <li>
-                            Income from other jobs, savings or property is not
-                            included.
-                        </li>
-                    </ul>
-                </Panel>
-            </>
+            <div className="space-y-5">
+                <NumberField
+                    id="compare-income"
+                    label="Income a year"
+                    value={comparisonDraft.annual_income}
+                    onChange={(value) =>
+                        setComparisonDraft({ annual_income: value })
+                    }
+                    suffix="€"
+                    error={errors['compare.annual_income']}
+                    hint={`Gross salary in Slovenia, profit in the UK: ${formatMoney(comparison.result.income_in_pounds, 'GBP', locale)}.`}
+                />
+                <Muted>
+                    Slovenia uses your years of service and dependants from the
+                    Slovenia tab.
+                </Muted>
+                <div className="border-t border-border pt-5">
+                    <UnitedKingdomExtras
+                        draft={unitedKingdomDraft}
+                        set={setUnitedKingdom}
+                        parameters={unitedKingdom.parameters}
+                        errors={errors}
+                    />
+                </div>
+            </div>
         );
 
     return (
@@ -913,41 +1967,25 @@ export default function SalaryIndex({
 
             <PageHeader
                 title="Salary calculation"
-                description={
-                    activeCountry === 'si'
-                        ? `A Slovenian employee's payslip and what it costs the employer, with ${slovenia.parameters.year} rates.`
-                        : `A UK sole trader's Self Assessment bill for the ${unitedKingdom.parameters.tax_year} tax year, from monthly income.`
-                }
-                actions={
-                    <div className="max-tablet:hidden">{countrySwitch}</div>
-                }
+                description={descriptions[view]}
+                actions={<div className="max-tablet:hidden">{viewSwitch}</div>}
             />
-            <div className="-mt-2 mb-5 tablet:hidden">{countrySwitch}</div>
+            <div className="-mt-2 mb-5 overflow-x-auto tablet:hidden">
+                {viewSwitch}
+            </div>
 
-            <div className="grid gap-5 desk:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] desk:gap-6">
-                <div className="desk:col-start-2 desk:row-start-1">{hero}</div>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-5 desk:grid-cols-[minmax(0,1fr)_minmax(0,23rem)] desk:gap-6">
+                <div className="desk:col-start-1 desk:row-start-1">
+                    {renderView('hero')}
+                </div>
                 <Panel
                     title="Your details"
-                    className="desk:sticky desk:top-6 desk:col-start-1 desk:row-span-2 desk:row-start-1 desk:self-start"
+                    className="desk:sticky desk:top-6 desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:self-start"
                 >
-                    {activeCountry === 'si' ? (
-                        <SloveniaForm
-                            draft={sloveniaDraft}
-                            set={setSlovenia}
-                            parameters={slovenia.parameters}
-                            errors={errors}
-                        />
-                    ) : (
-                        <UnitedKingdomForm
-                            draft={unitedKingdomDraft}
-                            set={setUnitedKingdom}
-                            parameters={unitedKingdom.parameters}
-                            errors={errors}
-                        />
-                    )}
+                    {form}
                 </Panel>
-                <div className="space-y-5 desk:col-start-2 desk:space-y-6">
-                    {details}
+                <div className="space-y-5 desk:col-start-1 desk:space-y-6">
+                    {renderView('rest')}
                 </div>
             </div>
         </AppLayout>
