@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
+import Calculator from 'lucide-react/dist/esm/icons/calculator.js';
 import ChartColumn from 'lucide-react/dist/esm/icons/chart-column.js';
 import ChartPie from 'lucide-react/dist/esm/icons/chart-pie.js';
 import Check from 'lucide-react/dist/esm/icons/check.js';
@@ -62,6 +63,7 @@ const PRIMARY: Destination[] = [
     { title: 'Budgets', href: '/budgets', icon: ChartPie },
     { title: 'Insights', href: '/insights', icon: ChartColumn },
     { title: 'Subscriptions', href: SUBSCRIPTIONS_HREF, icon: Repeat },
+    { title: 'Salary calculation', href: '/salary', icon: Calculator },
 ];
 
 /** Phone bottom tabs: the four most used places, the rest under More. */
