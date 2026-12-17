@@ -97,6 +97,7 @@ class UkSelfEmployedTaxCalculator
         $sections = [
             [
                 'title' => 'Profit',
+                'tone' => null,
                 'lines' => [
                     ['label' => 'Income (12 × monthly)', 'amount' => $income],
                     ['label' => $input['use_trading_allowance'] ? 'Trading allowance' : 'Allowable expenses', 'amount' => -$deduction],
@@ -105,6 +106,7 @@ class UkSelfEmployedTaxCalculator
             ],
             [
                 'title' => 'Income tax',
+                'tone' => 'tax',
                 'lines' => [
                     ['label' => 'Taxable profit', 'amount' => $profit],
                     ['label' => 'Personal allowance', 'amount' => -$personalAllowance],
@@ -118,6 +120,7 @@ class UkSelfEmployedTaxCalculator
             ],
             [
                 'title' => 'National Insurance',
+                'tone' => 'social',
                 'lines' => [
                     ['label' => 'Class 4 on profits between the limits', 'rate' => $class4['main_rate'], 'amount' => $class4Main],
                     ['label' => 'Class 4 on profits over the upper limit', 'rate' => $class4['upper_rate'], 'amount' => $class4Upper],
@@ -127,6 +130,7 @@ class UkSelfEmployedTaxCalculator
             ],
             ...($studentLoanLines !== [] ? [[
                 'title' => 'Student loan repayments',
+                'tone' => 'other',
                 'lines' => [
                     ...$studentLoanLines,
                     ['label' => 'Student loan repayments', 'amount' => $studentLoans, 'total' => true],
@@ -134,6 +138,7 @@ class UkSelfEmployedTaxCalculator
             ]] : []),
             [
                 'title' => 'Self Assessment',
+                'tone' => null,
                 'lines' => [
                     ['label' => sprintf('Bill for %s', $config['tax_year']), 'amount' => $bill, 'total' => true],
                     ['label' => 'Each payment on account for the next year', 'amount' => $paymentOnAccount],
@@ -143,6 +148,7 @@ class UkSelfEmployedTaxCalculator
             ],
             [
                 'title' => 'Per month',
+                'tone' => 'you',
                 'lines' => [
                     ['label' => 'Set aside for tax', 'amount' => round($bill / 12, 2)],
                     ['label' => 'Left after tax', 'amount' => round($takeHome / 12, 2), 'total' => true],
