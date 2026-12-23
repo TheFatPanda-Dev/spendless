@@ -1,9 +1,12 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
+import { useDateFormat } from '@/components/kit';
+import { formatDate } from '@/lib/dates';
 import { home } from '@/routes';
 
 export default function Privacy() {
     const { name, support_email: supportEmail } = usePage().props;
+    const dateFormat = useDateFormat();
     const sectionClass =
         'space-y-2 rounded-2xl border border-border/70 bg-card/80 p-5 shadow-sm-sm';
 
@@ -43,7 +46,7 @@ export default function Privacy() {
 
                     <div className="space-y-5 text-sm leading-6 text-muted-foreground">
                         <p className="rounded-xl border border-border/60 bg-background/70 px-4 py-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                            Last updated: 16 March 2026
+                            Last updated: {formatDate('2026-03-16', dateFormat)}
                         </p>
 
                         <p className="rounded-2xl border border-border/60 bg-background/70 p-5">

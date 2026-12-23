@@ -6,6 +6,7 @@ use App\Models\AssetValuation;
 use App\Models\BankConnection;
 use App\Models\Wallet;
 use App\Services\Assets\AssetAccounts;
+use App\Support\Localization\DateFormatOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -29,7 +30,7 @@ class AssetAccountController extends Controller
             'institution' => ['nullable', 'string', 'max:120'],
             'currency' => ['required', 'string', 'size:3'],
             ...($kind === AssetAccounts::KIND_CASH_ISA ? $this->isaRules() : $this->valuationRules()),
-        ]);
+        ], $this->dateMessages($request));
 
         $account = $assets->create($request->user(), [...$validated, 'currency' => strtoupper($validated['currency'])]);
 
@@ -41,7 +42,7 @@ class AssetAccountController extends Controller
     {
         $account = $this->assetAccount($bankConnection, AssetAccounts::KIND_CASH_ISA);
 
-        $assets->updateIsaTerms($account, $request->validate($this->isaRules()));
+        $assets->updateIsaTerms($account, $request->validate($this->isaRules(), $this->dateMessages($request)));
 
         return back()->with('success', 'Cash ISA updated.');
     }
@@ -49,7 +50,7 @@ class AssetAccountController extends Controller
     public function storeValuation(Request $request, BankConnection $bankConnection, AssetAccounts $assets): RedirectResponse
     {
         $account = $this->assetAccount($bankConnection, AssetAccounts::KIND_PENSION);
-        $validated = $request->validate($this->valuationRules());
+        $validated = $request->validate($this->valuationRules(), $this->dateMessages($request));
 
         $assets->recordValuation($account, (float) $validated['value'], $validated['date']);
 
@@ -87,9 +88,17 @@ class AssetAccountController extends Controller
         return [
             'amount' => ['required', 'numeric', 'gt:0', 'max:100000000'],
             'rate' => ['required', 'numeric', 'min:0', 'max:100'],
-            'start_date' => ['required', 'date'],
+            'start_date' => ['required', 'date_format:Y-m-d'],
             'years' => ['required', 'numeric', 'gt:0', 'max:50'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function dateMessages(Request $request): array
+    {
+        return ['date_format' => DateFormatOptions::validationMessage($request->user())];
     }
 
     /**
@@ -99,7 +108,7 @@ class AssetAccountController extends Controller
     {
         return [
             'value' => ['required', 'numeric', 'min:0', 'max:1000000000'],
-            'date' => ['required', 'date', 'before_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
         ];
     }
 }

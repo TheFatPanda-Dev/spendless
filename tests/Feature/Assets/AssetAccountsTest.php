@@ -116,6 +116,19 @@ class AssetAccountsTest extends TestCase
             ->assertSessionHasErrors('date');
     }
 
+    public function test_a_date_that_is_not_complete_is_refused_in_the_users_format(): void
+    {
+        $user = User::factory()->create(['preferred_date_format' => 'DD.MM.YYYY']);
+
+        $this->actingAs($user)->post(route('assets.store'), [
+            'kind' => 'pension',
+            'name' => 'Pension',
+            'currency' => 'GBP',
+            'value' => '100',
+            'date' => '12/1',
+        ])->assertSessionHasErrors(['date' => sprintf('Enter a full date, like %s.', now()->format('d.m.Y'))]);
+    }
+
     public function test_assets_count_in_the_dashboard_and_are_private(): void
     {
         $user = User::factory()->create();

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\FailedJobs;
 use App\Filament\Concerns\SentenceCaseLabels;
 use App\Filament\Resources\FailedJobs\Pages\ListFailedJobs;
 use App\Models\FailedJob;
+use App\Support\Localization\DateFormatOptions;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -57,7 +58,7 @@ class FailedJobResource extends Resource
             ->columns([
                 TextColumn::make('failed_at')
                     ->label('Failed')
-                    ->dateTime('j M Y, H:i')
+                    ->dateTime(fn (): string => DateFormatOptions::phpFormat(auth()->user()).', H:i')
                     ->sortable(),
                 TextColumn::make('payload')
                     ->label('Job')

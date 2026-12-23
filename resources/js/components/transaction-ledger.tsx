@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import type { ReactNode, Ref } from 'react';
-import { IconTile, useLocale } from '@/components/kit';
+import { IconTile, useDateFormat, useLocale } from '@/components/kit';
 import { TagChip } from '@/components/tag-chip';
 import type { TagColorOption, TagOption } from '@/components/tag-chip';
 import { transferLabel } from '@/components/transfer-link';
 import type { TransferFields } from '@/components/transfer-link';
-import { amountTone, dateTextLocale, formatMoney } from '@/lib/money';
+import { formatWeekdayDate } from '@/lib/dates';
+import { amountTone, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 export type LedgerTransaction = {
@@ -48,17 +49,6 @@ export function payeeOf(transaction: LedgerTransaction): string {
     );
 }
 
-function dayLabel(date: string, locale: string): string {
-    const [year, month, day] = date.split('-').map(Number);
-
-    return new Intl.DateTimeFormat(dateTextLocale(locale), {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        timeZone: 'UTC',
-    }).format(new Date(Date.UTC(year, month - 1, day)));
-}
-
 /**
  * The transaction list shared by Activity and an account page. From tablet up it is
  * one panel with day headers as rows and fixed icon and amount columns, so category
@@ -86,6 +76,7 @@ export function TransactionLedger<T extends LedgerTransaction>({
     openRowRef?: Ref<HTMLLIElement>;
 }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
     const tagsById = useMemo(
         () => new Map(tags.map((tag) => [tag.id, tag])),
         [tags],
@@ -110,7 +101,11 @@ export function TransactionLedger<T extends LedgerTransaction>({
             {groups.map(([day, items], groupIndex) => (
                 <section
                     key={day}
-                    aria-label={day === 'Undated' ? day : dayLabel(day, locale)}
+                    aria-label={
+                        day === 'Undated'
+                            ? day
+                            : formatWeekdayDate(day, dateFormat)
+                    }
                     className="border-border max-tablet:border-b max-tablet:pb-3 max-tablet:last:border-b-0"
                 >
                     <div
@@ -123,7 +118,9 @@ export function TransactionLedger<T extends LedgerTransaction>({
                         )}
                     >
                         <h2 className="text-sm font-medium tracking-[0.1em] text-muted-foreground uppercase tablet:col-span-2">
-                            {day === 'Undated' ? day : dayLabel(day, locale)}
+                            {day === 'Undated'
+                                ? day
+                                : formatWeekdayDate(day, dateFormat)}
                         </h2>
                         {groupIndex === 0 ? (
                             <>

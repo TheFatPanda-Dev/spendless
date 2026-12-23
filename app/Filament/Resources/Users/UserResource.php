@@ -8,6 +8,7 @@ use App\Http\Controllers\Banking\EnableBankingConnectionController;
 use App\Models\BankConnection;
 use App\Models\User;
 use App\Services\EnableBanking\EnableBankingClient;
+use App\Support\Localization\DateFormatOptions;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -71,7 +72,7 @@ class UserResource extends Resource
                     ->numeric(),
                 TextColumn::make('created_at')
                     ->label('Joined')
-                    ->date('j M Y')
+                    ->date(fn (): string => DateFormatOptions::phpFormat(auth()->user()))
                     ->sortable(),
             ])
             ->recordActions([

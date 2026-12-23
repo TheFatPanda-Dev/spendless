@@ -1,9 +1,10 @@
 import { router } from '@inertiajs/react';
 import ArrowLeftRight from 'lucide-react/dist/esm/icons/arrow-left-right.js';
 import { useState } from 'react';
-import { useLocale } from '@/components/kit';
+import { useDateFormat, useLocale } from '@/components/kit';
 import { Button } from '@/components/ui/button';
-import { formatDay, formatMoney } from '@/lib/money';
+import { formatDate } from '@/lib/dates';
+import { formatMoney } from '@/lib/money';
 
 /** One side of a transfer between the user's own accounts. */
 export type TransferSide = {
@@ -67,9 +68,10 @@ export function useTransferActions(reload: string[]) {
     };
 }
 
-/** "Nationwide · +500,00 £ · 4 Nov" */
+/** "Nationwide · +500,00 £ · 12/23/2026" */
 export function SideSummary({ side }: { side: TransferSide }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
 
     return (
         <span className="min-w-0">
@@ -86,7 +88,7 @@ export function SideSummary({ side }: { side: TransferSide }) {
                 <span className="amount">
                     {formatMoney(side.amount, side.currency, locale, 'always')}
                 </span>
-                {side.date ? ` · ${formatDay(side.date, locale, false)}` : ''}
+                {side.date ? ` · ${formatDate(side.date, dateFormat)}` : ''}
             </span>
         </span>
     );

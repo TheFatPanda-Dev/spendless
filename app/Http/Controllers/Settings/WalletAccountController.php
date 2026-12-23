@@ -6,12 +6,14 @@ use App\Http\Controllers\Banking\EnableBankingConnectionController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\UpdateBankAccountDisplayNameRequest;
 use App\Http\Requests\Settings\UpdateBaseCurrencyPreferenceRequest;
+use App\Http\Requests\Settings\UpdateDateFormatPreferenceRequest;
 use App\Http\Requests\Settings\UpdateNumberLocalePreferenceRequest;
 use App\Models\BankAccount;
 use App\Models\BankConnection;
 use App\Services\Banking\BankActivityLogger;
 use App\Services\EnableBanking\EnableBankingClient;
 use App\Support\Currency\BaseCurrencyOptions;
+use App\Support\Localization\DateFormatOptions;
 use App\Support\Localization\NumberLocaleOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,6 +73,8 @@ class WalletAccountController extends Controller
                 'selected' => NumberLocaleOptions::normalize((string) ($user->preferred_number_locale ?: 'en-GB')),
                 'options' => NumberLocaleOptions::options(),
             ],
+            // The selected one is the shared "date_format" prop.
+            'date_format_options' => DateFormatOptions::all(),
         ]);
     }
 
@@ -90,6 +94,15 @@ class WalletAccountController extends Controller
         ]);
 
         return back()->with('success', 'Number localization updated.');
+    }
+
+    public function updateDateFormat(UpdateDateFormatPreferenceRequest $request): RedirectResponse
+    {
+        $request->user()->update([
+            'preferred_date_format' => $request->validated('date_format'),
+        ]);
+
+        return back()->with('success', 'Date format updated.');
     }
 
     public function update(

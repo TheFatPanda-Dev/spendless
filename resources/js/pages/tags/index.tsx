@@ -14,6 +14,7 @@ import {
 } from '@/components/category-icon-utils';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import { useDateFormat } from '@/components/kit';
 import { TagChip } from '@/components/tag-chip';
 import type { TagColorOption } from '@/components/tag-chip';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
-import { buildDashboardHref, formatDisplayDate } from '@/lib/date-filters';
+import { buildDashboardHref } from '@/lib/date-filters';
+import { formatDate } from '@/lib/dates';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 
@@ -398,6 +400,7 @@ function TagCard({
     locale: string;
     period: Period;
 }) {
+    const dateFormat = useDateFormat();
     const [isEditing, setIsEditing] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [showAll, setShowAll] = useState(false);
@@ -644,9 +647,9 @@ function TagCard({
                                             </span>
                                             <span className="block truncate text-xs text-muted-foreground">
                                                 {transaction.date
-                                                    ? formatDisplayDate(
+                                                    ? formatDate(
                                                           transaction.date,
-                                                          locale,
+                                                          dateFormat,
                                                       )
                                                     : ''}
                                                 {transaction.category

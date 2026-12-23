@@ -1,9 +1,10 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import Copy from 'lucide-react/dist/esm/icons/copy.js';
 import type { FormEvent } from 'react';
-import { PageHeader, Panel, useLocale } from '@/components/kit';
+import { PageHeader, Panel, useDateFormat, useLocale } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { formatDate, formatDateTime } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 
 type Raw = Record<string, unknown>;
@@ -134,6 +135,7 @@ export default function SaltEdgeTest({
     callbacks,
 }: Props) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
     const connectForm = useForm({ provider_code: fakeProviders[0] ?? '' });
 
     const connect = (event: FormEvent) => {
@@ -396,9 +398,12 @@ export default function SaltEdgeTest({
                                                             key={transaction.id}
                                                         >
                                                             <td className="py-2 pr-3 whitespace-nowrap">
-                                                                {
-                                                                    transaction.made_on
-                                                                }
+                                                                {transaction.made_on
+                                                                    ? formatDate(
+                                                                          transaction.made_on,
+                                                                          dateFormat,
+                                                                      )
+                                                                    : ''}
                                                             </td>
                                                             <td className="py-2 pr-3">
                                                                 {
@@ -484,7 +489,7 @@ export default function SaltEdgeTest({
                                                 : ''}
                                             {` · ${callback.signature_status}`}
                                             {callback.received_at
-                                                ? ` · ${new Date(callback.received_at).toLocaleString(locale)}`
+                                                ? ` · ${formatDateTime(callback.received_at, dateFormat)}`
                                                 : ''}
                                         </span>
                                     </p>

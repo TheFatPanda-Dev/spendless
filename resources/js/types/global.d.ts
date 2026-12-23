@@ -1,3 +1,4 @@
+import type { DateFormat } from '@/lib/dates';
 import type { Auth } from '@/types/auth';
 
 declare module '@inertiajs/core' {
@@ -7,6 +8,7 @@ declare module '@inertiajs/core' {
             support_email?: string;
             auth: Auth;
             number_locale?: string;
+            date_format?: DateFormat;
             flash?: {
                 success?: string;
                 error?: string;

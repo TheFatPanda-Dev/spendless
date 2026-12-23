@@ -85,26 +85,6 @@ export function formatMonth(
     }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
-/** "19 Nov 2026" for a YYYY-MM-DD date. */
-export function formatDay(
-    date: string,
-    locale = 'en-GB',
-    withYear = true,
-): string {
-    const [year, month, day] = date.split('-').map(Number);
-
-    if (!year || !month || !day) {
-        return date;
-    }
-
-    return new Intl.DateTimeFormat(dateTextLocale(locale), {
-        day: 'numeric',
-        month: 'short',
-        ...(withYear ? { year: 'numeric' } : {}),
-        timeZone: 'UTC',
-    }).format(new Date(Date.UTC(year, month - 1, day)));
-}
-
 /** First and last day of the month containing a YYYY-MM-DD date. */
 export function monthRange(date: string): { start: string; end: string } {
     const [year, month] = date.split('-').map(Number);

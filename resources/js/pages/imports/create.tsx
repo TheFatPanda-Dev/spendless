@@ -5,10 +5,11 @@ import { useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import { useDateFormat } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
-import { formatDisplayDate } from '@/lib/date-filters';
+import { formatDate } from '@/lib/dates';
 import type { BreadcrumbItem } from '@/types';
 
 type ImportAccount = {
@@ -65,9 +66,8 @@ export default function ImportCreate({
 }: Props) {
     const page = usePage<{
         flash?: { error?: string | null };
-        number_locale?: string;
     }>();
-    const locale = page.props.number_locale ?? 'en-GB';
+    const dateFormat = useDateFormat();
     const [isDragging, setIsDragging] = useState(false);
     const form = useForm<{ file: File | null; account_id: string }>({
         file: null,
@@ -118,7 +118,7 @@ export default function ImportCreate({
                                 <option key={account.id} value={account.id}>
                                     {account.name} · {account.currency}
                                     {account.last_import?.date_to
-                                        ? ` · up to ${formatDisplayDate(account.last_import.date_to, locale)}`
+                                        ? ` · up to ${formatDate(account.last_import.date_to, dateFormat)}`
                                         : ''}
                                 </option>
                             ))}

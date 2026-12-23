@@ -3,6 +3,8 @@
 namespace App\Services\EnableBanking;
 
 use App\Models\BankConnection;
+use App\Models\User;
+use App\Support\Localization\DateFormatOptions;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -101,9 +103,10 @@ final class SyncBudget
     }
 
     /**
-     * e.g. "today at 15:00" or "tomorrow at 07:00", in the bank-sync timezone.
+     * e.g. "today at 15:00", "tomorrow at 07:00" or "on 12/25/2026 at 07:00", in the
+     * bank-sync timezone and the user's date format.
      */
-    public static function describeTime(CarbonInterface $time, ?CarbonInterface $at = null): string
+    public static function describeTime(CarbonInterface $time, ?User $user, ?CarbonInterface $at = null): string
     {
         $timezone = SyncSchedule::timezone();
         $local = CarbonImmutable::instance($time)->setTimezone($timezone);
@@ -112,7 +115,7 @@ final class SyncBudget
         $day = match (true) {
             $local->isSameDay($today) => 'today',
             $local->isSameDay($today->addDay()) => 'tomorrow',
-            default => 'on '.$local->format('j M'),
+            default => 'on '.DateFormatOptions::format($local, $user),
         };
 
         return sprintf('%s at %s', $day, $local->format('H:i'));

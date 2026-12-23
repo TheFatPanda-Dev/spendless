@@ -2,9 +2,10 @@ import { usePage } from '@inertiajs/react';
 import TriangleAlert from 'lucide-react/dist/esm/icons/triangle-alert.js';
 import { useState } from 'react';
 import BankLogo from '@/components/bank-logo';
+import { useDateFormat } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import { openBankPopup } from '@/lib/bank-popup';
-import { formatDisplayDate } from '@/lib/date-filters';
+import { formatDate } from '@/lib/dates';
 import type { BankConnectionStatus } from '@/types';
 
 /**
@@ -14,10 +15,9 @@ import type { BankConnectionStatus } from '@/types';
 export default function BankAlertsBanner() {
     const page = usePage<{
         bankAlerts?: BankConnectionStatus[];
-        number_locale?: string;
     }>();
     const alerts = page.props.bankAlerts ?? [];
-    const locale = page.props.number_locale ?? 'en-GB';
+    const dateFormat = useDateFormat();
     const [popupBlocked, setPopupBlocked] = useState(false);
 
     if (alerts.length === 0) {
@@ -59,12 +59,12 @@ export default function BankAlertsBanner() {
                                         </span>{' '}
                                         ends on{' '}
                                         {alert.consent_valid_until
-                                            ? formatDisplayDate(
+                                            ? formatDate(
                                                   alert.consent_valid_until.slice(
                                                       0,
                                                       10,
                                                   ),
-                                                  locale,
+                                                  dateFormat,
                                               )
                                             : 'soon'}
                                         . Reconnect to keep syncing.

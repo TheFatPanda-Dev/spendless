@@ -5,6 +5,7 @@ namespace App\Filament\Resources\SyncRuns;
 use App\Filament\Concerns\SentenceCaseLabels;
 use App\Filament\Resources\SyncRuns\Pages\ListBankSyncRuns;
 use App\Models\BankSyncRun;
+use App\Support\Localization\DateFormatOptions;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -50,7 +51,7 @@ class BankSyncRunResource extends Resource
             ->columns([
                 TextColumn::make('started_at')
                     ->label('Started')
-                    ->dateTime('j M Y, H:i')
+                    ->dateTime(fn (): string => DateFormatOptions::phpFormat(auth()->user()).', H:i')
                     ->sortable(),
                 TextColumn::make('bankConnection.institution_name')
                     ->label('Bank')

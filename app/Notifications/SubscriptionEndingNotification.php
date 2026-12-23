@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Subscription;
 use App\Services\Subscriptions\Subscriptions;
+use App\Support\Localization\DateFormatOptions;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -44,7 +45,7 @@ class SubscriptionEndingNotification extends Notification
                 'name' => $name,
                 'detail' => $transaction->description ?: null,
                 'when' => $when,
-                'endsOn' => $this->subscription->ends_on->format('j F Y'),
+                'endsOn' => DateFormatOptions::format($this->subscription->ends_on, $this->subscription->user),
                 'subscriptionsUrl' => route('subscriptions.index'),
             ]);
 

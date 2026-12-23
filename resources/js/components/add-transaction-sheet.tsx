@@ -3,6 +3,7 @@ import Loader2 from 'lucide-react/dist/esm/icons/loader-2.js';
 import { useMemo } from 'react';
 import type { FormEvent } from 'react';
 import { CategoryPicker } from '@/components/category-picker';
+import DateInput from '@/components/date-input';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -306,12 +307,11 @@ export function AddTransactionSheet({
                             >
                                 Date
                             </label>
-                            <input
+                            <DateInput
                                 id="add-date"
-                                type="date"
                                 value={form.data.date}
-                                onChange={(event) =>
-                                    form.setData('date', event.target.value)
+                                onChange={(value) =>
+                                    form.setData('date', value)
                                 }
                                 className={fieldClasses}
                             />

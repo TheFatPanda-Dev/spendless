@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { useEffect, useMemo } from 'react';
+import DateInput from '@/components/date-input';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -244,15 +245,11 @@ export default function AssetAccountDialog({
                             </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="asset-start">Start date</Label>
-                                <Input
+                                <DateInput
                                     id="asset-start"
-                                    type="date"
                                     value={form.data.start_date}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'start_date',
-                                            event.target.value,
-                                        )
+                                    onChange={(value) =>
+                                        form.setData('start_date', value)
                                     }
                                 />
                                 <FieldError message={form.errors.start_date} />
@@ -296,13 +293,12 @@ export default function AssetAccountDialog({
                             </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="asset-date">Value on</Label>
-                                <Input
+                                <DateInput
                                     id="asset-date"
-                                    type="date"
                                     max={today()}
                                     value={form.data.date}
-                                    onChange={(event) =>
-                                        form.setData('date', event.target.value)
+                                    onChange={(value) =>
+                                        form.setData('date', value)
                                     }
                                 />
                                 <FieldError message={form.errors.date} />

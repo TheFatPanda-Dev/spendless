@@ -148,6 +148,41 @@ class WalletSettingsTest extends TestCase
         ]);
     }
 
+    public function test_dates_are_month_first_until_the_user_picks_another_format(): void
+    {
+        $user = User::factory()->create(['preferred_number_locale' => 'de-DE']);
+
+        $this->actingAs($user)->get('/settings/wallets')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('date_format', 'MM/DD/YYYY')
+                ->where('date_format_options', ['MM/DD/YYYY', 'DD/MM/YYYY', 'DD.MM.YYYY', 'YYYY-MM-DD']));
+
+        $this->actingAs($user)
+            ->patch('/settings/wallets/date-format', ['date_format' => 'DD.MM.YYYY'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        // The number format stays as it was.
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'preferred_date_format' => 'DD.MM.YYYY',
+            'preferred_number_locale' => 'de-DE',
+        ]);
+        $this->actingAs($user->fresh())->get('/settings/wallets')
+            ->assertInertia(fn (Assert $page) => $page->where('date_format', 'DD.MM.YYYY'));
+    }
+
+    public function test_an_unknown_date_format_is_refused(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->patch('/settings/wallets/date-format', ['date_format' => 'YY/MM'])
+            ->assertSessionHasErrors('date_format');
+
+        $this->assertNull($user->fresh()->preferred_date_format);
+    }
+
     public function test_user_can_update_bank_account_display_name(): void
     {
         $user = User::factory()->create();

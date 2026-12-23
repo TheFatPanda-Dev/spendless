@@ -3,11 +3,19 @@ import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.js';
 import Pencil from 'lucide-react/dist/esm/icons/pencil.js';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import DateInput from '@/components/date-input';
 import InputError from '@/components/input-error';
-import { IconTile, PageHeader, Panel, useLocale } from '@/components/kit';
+import {
+    IconTile,
+    PageHeader,
+    Panel,
+    useDateFormat,
+    useLocale,
+} from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
-import { formatDay, formatMoney } from '@/lib/money';
+import { formatDate } from '@/lib/dates';
+import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Subscription = {
@@ -72,14 +80,11 @@ function DatesForm({
                 >
                     Started
                 </label>
-                <input
+                <DateInput
                     id={`${id}-start`}
-                    type="date"
                     required
                     value={form.data.starts_on}
-                    onChange={(event) =>
-                        form.setData('starts_on', event.target.value)
-                    }
+                    onChange={(value) => form.setData('starts_on', value)}
                     className={fieldClasses}
                 />
                 <InputError message={form.errors.starts_on} className="mt-2" />
@@ -91,15 +96,12 @@ function DatesForm({
                 >
                     Ends
                 </label>
-                <input
+                <DateInput
                     id={`${id}-end`}
-                    type="date"
                     min={form.data.starts_on || undefined}
                     value={form.data.ongoing ? '' : form.data.ends_on}
                     disabled={form.data.ongoing}
-                    onChange={(event) =>
-                        form.setData('ends_on', event.target.value)
-                    }
+                    onChange={(value) => form.setData('ends_on', value)}
                     className={cn(fieldClasses, 'disabled:opacity-50')}
                 />
                 <InputError message={form.errors.ends_on} className="mt-2" />
@@ -136,6 +138,7 @@ function DatesForm({
 
 function SubscriptionRow({ subscription }: { subscription: Subscription }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
     const [editing, setEditing] = useState(false);
     const missingEnd = subscription.ends_on === null && !subscription.ongoing;
 
@@ -158,7 +161,7 @@ function SubscriptionRow({ subscription }: { subscription: Subscription }) {
                         </p>
                     ) : null}
                     <p className="mt-0.5 text-sm text-muted-foreground">
-                        Started {formatDay(subscription.starts_on, locale)}
+                        Started {formatDate(subscription.starts_on, dateFormat)}
                         {' · '}
                         {subscription.ongoing ? (
                             'Ongoing'
@@ -174,15 +177,15 @@ function SubscriptionRow({ subscription }: { subscription: Subscription }) {
                         ) : (
                             <>
                                 {subscription.ended ? 'Ended' : 'Ends'}{' '}
-                                {formatDay(
+                                {formatDate(
                                     subscription.ends_on as string,
-                                    locale,
+                                    dateFormat,
                                 )}
                             </>
                         )}
                     </p>
                     <p className="mt-0.5 text-sm text-muted-foreground">
-                        Paid {formatDay(subscription.paid_on, locale)}
+                        Paid {formatDate(subscription.paid_on, dateFormat)}
                     </p>
                 </div>
                 <span className="shrink-0 text-base font-medium text-foreground amount">

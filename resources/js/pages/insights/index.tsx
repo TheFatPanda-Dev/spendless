@@ -18,15 +18,12 @@ import {
     MonthPicker,
     PageHeader,
     Panel,
+    useDateFormat,
     useLocale,
 } from '@/components/kit';
 import AppLayout from '@/layouts/app-layout';
-import {
-    dateTextLocale,
-    formatDay,
-    formatMonth,
-    formatMoney,
-} from '@/lib/money';
+import { formatDate } from '@/lib/dates';
+import { dateTextLocale, formatMonth, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Month = { start: string; end: string };
@@ -555,6 +552,7 @@ function Pace({
     previousMonth: string;
 }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
     const thisMonth = formatMonth(month.start, locale, 'short').split(' ')[0];
 
     return (
@@ -577,7 +575,7 @@ function Pace({
             <LineChart
                 points={daily.map((day) => ({
                     x: day.day,
-                    label: formatDay(day.date, locale, false),
+                    label: formatDate(day.date, dateFormat),
                     values: [day.cumulative, day.previous_cumulative],
                 }))}
                 series={[
@@ -782,6 +780,7 @@ function Biggest({
     currency: string;
 }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
 
     return (
         <Panel title="Biggest expenses">
@@ -807,7 +806,7 @@ function Biggest({
                                 </span>
                                 <span className="block truncate text-sm text-muted-foreground">
                                     {expense.category} ·{' '}
-                                    {formatDay(expense.date, locale, false)}
+                                    {formatDate(expense.date, dateFormat)}
                                 </span>
                             </span>
                             <span className="shrink-0 text-base text-negative amount">
