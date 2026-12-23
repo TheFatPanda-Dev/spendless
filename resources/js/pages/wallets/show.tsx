@@ -11,6 +11,7 @@ import type { IsaTerms } from '@/components/asset-account-dialog';
 import BankAlertsBanner from '@/components/bank-alerts-banner';
 import BankLogo from '@/components/bank-logo';
 import IbkrConnectDialog from '@/components/ibkr-connect-dialog';
+import { useDateFormat } from '@/components/kit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +20,7 @@ import { useSyncAllConnections } from '@/hooks/use-sync-all-connections';
 import AppLayout from '@/layouts/app-layout';
 import { openBankPopup } from '@/lib/bank-popup';
 import { bankStatusLabel, bankStatusVariant } from '@/lib/bank-status';
-import { formatDisplayDate, formatLocalizedDateTime } from '@/lib/date-filters';
+import { formatDate, formatDateTime } from '@/lib/dates';
 import type { BankConnectionStatus, BreadcrumbItem } from '@/types';
 
 type SyncRun = {
@@ -142,10 +143,6 @@ type Wallet = {
     last_synced_at: string | null;
     connections: Connection[];
 };
-
-function formatDate(value: string | null, locale: string): string {
-    return formatLocalizedDateTime(value, locale);
-}
 
 function runStatusVariant(
     status: string,
@@ -304,6 +301,7 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
         typeof page.props.number_locale === 'string'
             ? page.props.number_locale
             : 'en-GB';
+    const dateFormat = useDateFormat();
     const isCashWallet = wallet.type === 'cash';
     const [popupBlocked, setPopupBlocked] = useState(false);
     const [ibkrDialogFor, setIbkrDialogFor] = useState<Connection | null>(null);
@@ -422,9 +420,9 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                             wallet.type === 'pension'
                                                 ? 'Updated: '
                                                 : 'Last synced: '}
-                                            {formatDate(
+                                            {formatDateTime(
                                                 wallet.last_synced_at,
-                                                numberLocale,
+                                                dateFormat,
                                             )}
                                         </span>
                                     </>
@@ -537,9 +535,9 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                                         'asset'
                                                       ? 'Updated: '
                                                       : 'Last synced: '}
-                                                {formatDate(
+                                                {formatDateTime(
                                                     connection.last_synced_at,
-                                                    numberLocale,
+                                                    dateFormat,
                                                 )}
                                             </span>
                                             {connection.next_sync_at &&
@@ -547,9 +545,9 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                                 'needs_reauth' ? (
                                                 <span>
                                                     Next:{' '}
-                                                    {formatDate(
+                                                    {formatDateTime(
                                                         connection.next_sync_at,
-                                                        numberLocale,
+                                                        dateFormat,
                                                     )}
                                                 </span>
                                             ) : null}
@@ -562,12 +560,12 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                                     }
                                                 >
                                                     Access until{' '}
-                                                    {formatDisplayDate(
+                                                    {formatDate(
                                                         connection.consent_valid_until.slice(
                                                             0,
                                                             10,
                                                         ),
-                                                        numberLocale,
+                                                        dateFormat,
                                                     )}
                                                 </span>
                                             ) : null}
@@ -782,15 +780,15 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                                 ? 'year'
                                                 : 'years'}{' '}
                                             ·{' '}
-                                            {formatDisplayDate(
+                                            {formatDate(
                                                 connection.asset.isa.start_date,
-                                                numberLocale,
+                                                dateFormat,
                                             )}{' '}
                                             →{' '}
-                                            {formatDisplayDate(
+                                            {formatDate(
                                                 connection.asset.isa
                                                     .maturity_date,
-                                                numberLocale,
+                                                dateFormat,
                                             )}
                                             {connection.asset.isa.matured
                                                 ? ' · term ended, profit paid'
@@ -819,9 +817,9 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                                         className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3 text-sm last:border-b-0"
                                                     >
                                                         <span className="text-muted-foreground">
-                                                            {formatDisplayDate(
+                                                            {formatDate(
                                                                 valuation.date,
-                                                                numberLocale,
+                                                                dateFormat,
                                                             )}
                                                         </span>
                                                         <span className="flex items-center gap-3">
@@ -942,9 +940,9 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                     {connection.investments.as_of ? (
                                         <p className="text-xs text-muted-foreground">
                                             Values at close of{' '}
-                                            {formatDisplayDate(
+                                            {formatDate(
                                                 connection.investments.as_of,
-                                                numberLocale,
+                                                dateFormat,
                                             )}
                                             . IBKR data is end-of-day.
                                         </p>
@@ -1087,9 +1085,9 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                                             </div>
                                                             <span className="text-xs text-muted-foreground">
                                                                 {activity.date
-                                                                    ? formatDisplayDate(
+                                                                    ? formatDate(
                                                                           activity.date,
-                                                                          numberLocale,
+                                                                          dateFormat,
                                                                       )
                                                                     : ''}{' '}
                                                                 ·{' '}
@@ -1193,9 +1191,9 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                                                     'cash' ? (
                                                                         <p className="text-xs text-muted-foreground">
                                                                             Synced{' '}
-                                                                            {formatDate(
+                                                                            {formatDateTime(
                                                                                 account.last_synced_at,
-                                                                                numberLocale,
+                                                                                dateFormat,
                                                                             )}
                                                                         </p>
                                                                     ) : null}
@@ -1235,12 +1233,12 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                                         already there
                                                         {item.date_from &&
                                                         item.date_to
-                                                            ? ` · ${formatDisplayDate(item.date_from, numberLocale)} – ${formatDisplayDate(item.date_to, numberLocale)}`
+                                                            ? ` · ${formatDate(item.date_from, dateFormat)} – ${formatDate(item.date_to, dateFormat)}`
                                                             : ''}
                                                         {' · '}
-                                                        {formatDate(
+                                                        {formatDateTime(
                                                             item.created_at,
-                                                            numberLocale,
+                                                            dateFormat,
                                                         )}
                                                     </span>
                                                 </div>
@@ -1279,9 +1277,9 @@ export default function WalletShow({ wallet }: { wallet: Wallet }) {
                                                             </span>
                                                         </div>
                                                         <span className="text-xs text-muted-foreground">
-                                                            {formatDate(
+                                                            {formatDateTime(
                                                                 run.started_at,
-                                                                numberLocale,
+                                                                dateFormat,
                                                             )}
                                                         </span>
                                                     </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Banking;
 
+use App\Support\Localization\DateFormatOptions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -33,12 +34,20 @@ class StoreManualTransactionRequest extends FormRequest
                 Rule::exists('categories', 'id')->where(fn ($query) => $query
                     ->where('user_id', $this->user()?->id)),
             ],
-            'date' => ['required', 'date'],
+            'date' => ['required', 'date_format:Y-m-d'],
             'merchant_name' => ['nullable', 'string', 'max:255'],
             'transaction_name' => ['nullable', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'gt:0', 'between:0.01,999999999999.99'],
             // "in" with a spending category records money back (e.g. a friend's cash).
             'direction' => ['nullable', 'in:in,out'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['date_format' => DateFormatOptions::validationMessage($this->user())];
     }
 }

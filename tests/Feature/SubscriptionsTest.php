@@ -190,7 +190,8 @@ class SubscriptionsTest extends TestCase
         Notification::assertSentToTimes($user, SubscriptionEndingNotification::class, 1);
         Notification::assertSentTo($user, SubscriptionEndingNotification::class, fn (SubscriptionEndingNotification $notification): bool => $notification->daysLeft === 7
             && $notification->toMail($user)->subject === 'Your Z2U subscription ends in 7 days'
-            && str_contains((string) $notification->toMail($user)->render(), 'Netflix Premium 1 month'));
+            && str_contains((string) $notification->toMail($user)->render(), 'Netflix Premium 1 month')
+            && str_contains((string) $notification->toMail($user)->render(), '12/07/2026'));
 
         // Same day again, and the next day: nothing new.
         $this->artisan('subscriptions:send-reminders')->assertSuccessful();

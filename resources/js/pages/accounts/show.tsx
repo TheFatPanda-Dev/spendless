@@ -17,6 +17,7 @@ import {
     MonthPicker,
     Panel,
     PhoneAddButton,
+    useDateFormat,
     useLocale,
 } from '@/components/kit';
 import type { TagColorOption, TagOption } from '@/components/tag-chip';
@@ -29,13 +30,8 @@ import type {
 import { Button } from '@/components/ui/button';
 import { useSyncAllConnections } from '@/hooks/use-sync-all-connections';
 import AppLayout from '@/layouts/app-layout';
-import {
-    amountTone,
-    dateTextLocale,
-    formatDay,
-    formatMonth,
-    formatMoney,
-} from '@/lib/money';
+import { formatDate, formatDateTime } from '@/lib/dates';
+import { amountTone, formatMonth, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { BankConnectionStatus, BreadcrumbItem } from '@/types';
 
@@ -105,19 +101,6 @@ type Props = {
 
 const RELOAD = ['transactions', 'tags', 'account'];
 
-function when(iso: string | null, locale: string): string | null {
-    if (!iso) {
-        return null;
-    }
-
-    return new Intl.DateTimeFormat(dateTextLocale(locale), {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-    }).format(new Date(iso));
-}
-
 /**
  * What a transaction is for the totals and the type filter: a transfer (money moved
  * between your own accounts), spending (including money back, which lowers it) or income.
@@ -143,6 +126,7 @@ export default function AccountShow({
     addTransaction,
 }: Props) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
     const [openId, setOpenId] = useState<number | null>(null);
     const [adding, setAdding] = useState(false);
     const [search, setSearch] = useState('');
@@ -218,12 +202,12 @@ export default function AccountShow({
     const status = account.connection?.status;
     const freshness = isImport
         ? account.last_import?.date_to
-            ? `Transactions up to ${formatDay(account.last_import.date_to, locale)}`
+            ? `Transactions up to ${formatDate(account.last_import.date_to, dateFormat)}`
             : 'No statement imported yet'
         : account.is_manual
           ? 'Cash wallet, kept by hand'
-          : when(account.last_synced_at, locale)
-            ? `Updated ${when(account.last_synced_at, locale)}`
+          : account.last_synced_at
+            ? `Updated ${formatDateTime(account.last_synced_at, dateFormat)}`
             : null;
 
     return (

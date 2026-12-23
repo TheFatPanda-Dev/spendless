@@ -142,8 +142,8 @@ class UkSelfEmployedTaxCalculator
                 'lines' => [
                     ['label' => sprintf('Bill for %s', $config['tax_year']), 'amount' => $bill, 'total' => true],
                     ['label' => 'Each payment on account for the next year', 'amount' => $paymentOnAccount],
-                    ['label' => sprintf('Due by 31 January %d', $januaryYear), 'amount' => $dueJanuary, 'total' => true],
-                    ['label' => sprintf('Due by 31 July %d', $januaryYear), 'amount' => $paymentOnAccount],
+                    ['label' => 'Due by', 'date' => sprintf('%d-01-31', $januaryYear), 'amount' => $dueJanuary, 'total' => true],
+                    ['label' => 'Due by', 'date' => sprintf('%d-07-31', $januaryYear), 'amount' => $paymentOnAccount],
                 ],
             ],
             [

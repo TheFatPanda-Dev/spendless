@@ -12,6 +12,8 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { DEFAULT_DATE_FORMAT } from '@/lib/dates';
+import type { DateFormat } from '@/lib/dates';
 import { formatMonth, monthRange, shiftMonthStart } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -23,6 +25,14 @@ export function useLocale(): string {
     const page = usePage<{ number_locale?: string }>();
 
     return page.props.number_locale ?? 'en-GB';
+}
+
+/** The user's date format, for the functions in lib/dates. */
+export function useDateFormat(): DateFormat {
+    return (
+        usePage<{ date_format?: DateFormat }>().props.date_format ??
+        DEFAULT_DATE_FORMAT
+    );
 }
 
 /** Page title with the screen's one primary action and its controls. */

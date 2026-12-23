@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\BankConnection;
+use App\Support\Localization\DateFormatOptions;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -35,7 +36,9 @@ class BankAccessExpiringNotification extends Notification
             ->view('emails.bank-access-expiring', [
                 'logoSrc' => $logoSrc,
                 'institutionName' => $institutionName,
-                'expiresOn' => $this->bankConnection->consent_valid_until?->format('j F Y') ?? 'soon',
+                'expiresOn' => $this->bankConnection->consent_valid_until !== null
+                    ? DateFormatOptions::format($this->bankConnection->consent_valid_until, $this->bankConnection->user)
+                    : 'soon',
                 'reconnectUrl' => $this->bankConnection->wallet_id !== null
                     ? route('wallets.show', $this->bankConnection->wallet_id)
                     : route('wallets.index'),

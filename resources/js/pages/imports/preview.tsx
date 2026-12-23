@@ -4,13 +4,14 @@ import TriangleAlert from 'lucide-react/dist/esm/icons/triangle-alert.js';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import { useDateFormat } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { walletCurrencyOptions } from '@/lib/currency-options';
-import { formatDisplayDate } from '@/lib/date-filters';
+import { formatDate } from '@/lib/dates';
 import type { BreadcrumbItem } from '@/types';
 
 type Mapping = {
@@ -143,6 +144,7 @@ export default function ImportPreview({
 }: Props) {
     const page = usePage<{ number_locale?: string }>();
     const locale = page.props.number_locale ?? 'en-GB';
+    const dateFormat = useDateFormat();
     const money = (value: number, currency: string): string =>
         new Intl.NumberFormat(locale, { style: 'currency', currency }).format(
             value,
@@ -659,14 +661,14 @@ export default function ImportPreview({
                         </div>
                         <p className="text-sm text-muted-foreground">
                             {summary.date_from && summary.date_to
-                                ? `Statement covers ${formatDisplayDate(summary.date_from, locale)} – ${formatDisplayDate(summary.date_to, locale)}. `
+                                ? `Statement covers ${formatDate(summary.date_from, dateFormat)} – ${formatDate(summary.date_to, dateFormat)}. `
                                 : ''}
                             {summary.new > 0
                                 ? `New transactions add up to ${money(summary.new_total, summary.currency)}.`
                                 : 'Nothing new in this file.'}
                             {statement.closing_balance !== null &&
                             statement.balance_date
-                                ? ` Balance on ${formatDisplayDate(statement.balance_date, locale)}: ${money(statement.closing_balance, summary.currency)}.`
+                                ? ` Balance on ${formatDate(statement.balance_date, dateFormat)}: ${money(statement.closing_balance, summary.currency)}.`
                                 : ''}
                         </p>
 
@@ -693,9 +695,9 @@ export default function ImportPreview({
                                                 className="border-t border-border"
                                             >
                                                 <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
-                                                    {formatDisplayDate(
+                                                    {formatDate(
                                                         row.date,
-                                                        locale,
+                                                        dateFormat,
                                                     )}
                                                 </td>
                                                 <td className="px-3 py-2">
@@ -784,7 +786,7 @@ export default function ImportPreview({
                                                 {other.currency}
                                                 {other.closing_balance !==
                                                     null && other.balance_date
-                                                    ? ` · balance on ${formatDisplayDate(other.balance_date, locale)}: ${money(other.closing_balance, other.currency)}`
+                                                    ? ` · balance on ${formatDate(other.balance_date, dateFormat)}: ${money(other.closing_balance, other.currency)}`
                                                     : ''}
                                                 {` · ${other.new} new`}
                                                 {other.updated > 0

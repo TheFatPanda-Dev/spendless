@@ -7,10 +7,12 @@ import {
     Muted,
     PageHeader,
     Panel,
+    useDateFormat,
     useLocale,
 } from '@/components/kit';
 import { Checkbox } from '@/components/ui/checkbox';
 import AppLayout from '@/layouts/app-layout';
+import { formatDate } from '@/lib/dates';
 import { amountTone, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +24,8 @@ type Tone = 'you' | 'tax' | 'social' | 'employer' | 'other';
 
 type Line = {
     label: string;
+    /** YYYY-MM-DD, written after the label in the user's format. */
+    date?: string;
     amount: number;
     rate?: number;
     total?: boolean;
@@ -496,6 +500,7 @@ function MoneyFlow({
 
 function Rows({ lines, currency }: { lines: Line[]; currency: string }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
 
     return (
         <dl>
@@ -515,6 +520,9 @@ function Rows({ lines, currency }: { lines: Line[]; currency: string }) {
                         )}
                     >
                         {line.label}
+                        {line.date
+                            ? ` ${formatDate(line.date, dateFormat)}`
+                            : null}
                         {line.rate !== undefined ? (
                             <span className="ml-2 text-sm text-muted-foreground amount">
                                 {formatRate(line.rate, locale)}
@@ -1493,6 +1501,7 @@ function UnitedKingdomView({
     unitedKingdom: Props['unitedKingdom'];
 }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
     const uk = unitedKingdom.result;
     const pound = (amount: number): string =>
         formatMoney(amount, uk.currency, locale);
@@ -1599,11 +1608,11 @@ function UnitedKingdomView({
                         currency: uk.currency,
                         lines: [
                             {
-                                label: `By 31 January ${uk.due_january_year}`,
+                                label: `By ${formatDate(`${uk.due_january_year}-01-31`, dateFormat)}`,
                                 amount: uk.due_january,
                             },
                             {
-                                label: `By 31 July ${uk.due_january_year}`,
+                                label: `By ${formatDate(`${uk.due_january_year}-07-31`, dateFormat)}`,
                                 amount: uk.payment_on_account,
                             },
                             {
@@ -1769,6 +1778,7 @@ function CompareView({
     unitedKingdom: Props['unitedKingdom'];
 }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
     const euro = (amount: number): string => formatMoney(amount, 'EUR', locale);
     const ukAhead = comparison.difference >= 0;
 
@@ -1812,7 +1822,7 @@ function CompareView({
                 period={unitedKingdom.parameters.tax_year}
                 band="bg-[#3d6680] text-white"
                 side={comparison.united_kingdom}
-                footnote={`Self Assessment; ${formatMoney(comparison.united_kingdom.due_january ?? 0, 'GBP', locale)} due by 31 January ${comparison.united_kingdom.due_january_year} in the first year. Your own pension, no paid holiday.`}
+                footnote={`Self Assessment; ${formatMoney(comparison.united_kingdom.due_january ?? 0, 'GBP', locale)} due by ${formatDate(`${comparison.united_kingdom.due_january_year}-01-31`, dateFormat)} in the first year. Your own pension, no paid holiday.`}
             />
         </div>
     );

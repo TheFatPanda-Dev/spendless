@@ -5,6 +5,7 @@ namespace App\Filament\Resources\BankConnections;
 use App\Filament\Concerns\SentenceCaseLabels;
 use App\Filament\Resources\BankConnections\Pages\ListBankConnections;
 use App\Models\BankConnection;
+use App\Support\Localization\DateFormatOptions;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -83,12 +84,12 @@ class BankConnectionResource extends Resource
                 TextColumn::make('last_synced_at')
                     ->label('Last sync')
                     ->since()
-                    ->dateTimeTooltip('j M Y, H:i')
+                    ->dateTimeTooltip(fn (): string => DateFormatOptions::phpFormat(auth()->user()).', H:i')
                     ->placeholder('Never')
                     ->sortable(),
                 TextColumn::make('consent_valid_until')
                     ->label('Access until')
-                    ->date('j M Y')
+                    ->date(fn (): string => DateFormatOptions::phpFormat(auth()->user()))
                     ->placeholder('No limit')
                     ->color(fn (BankConnection $record): ?string => $record->consentExpiresSoon() ? 'warning' : null)
                     ->sortable(),

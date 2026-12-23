@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import AddNewWalletMenu from '@/components/add-new-wallet-menu';
 import BankLogo from '@/components/bank-logo';
 import Heading from '@/components/heading';
+import { useDateFormat } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useBankAccountLinkedRefresh } from '@/hooks/use-bank-account-linked-refresh';
@@ -13,7 +14,8 @@ import { useSyncAllConnections } from '@/hooks/use-sync-all-connections';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { openBankPopup } from '@/lib/bank-popup';
-import { formatDisplayDate } from '@/lib/date-filters';
+import { formatDate, formatMomentDate } from '@/lib/dates';
+import type { DateFormat } from '@/lib/dates';
 import type { BankConnectionStatus, BreadcrumbItem } from '@/types';
 
 type Account = {
@@ -48,6 +50,7 @@ type Props = {
             example: string;
         }>;
     };
+    date_format_options: DateFormat[];
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -70,6 +73,7 @@ export default function WalletSettings({
     accounts,
     base_currency,
     number_locale,
+    date_format_options,
 }: Props) {
     const [values, setValues] = useState<Record<number, string>>(() =>
         accounts.reduce<Record<number, string>>((carry, account) => {
@@ -90,6 +94,12 @@ export default function WalletSettings({
     );
     const [isSavingNumberLocale, setIsSavingNumberLocale] = useState(false);
     const [showNumberLocaleSaved, setShowNumberLocaleSaved] = useState(false);
+
+    const dateFormat = useDateFormat();
+    const [dateFormatChoice, setDateFormatChoice] =
+        useState<DateFormat>(dateFormat);
+    const [isSavingDateFormat, setIsSavingDateFormat] = useState(false);
+    const [showDateFormatSaved, setShowDateFormatSaved] = useState(false);
 
     useBankAccountLinkedRefresh({ only: ['accounts'] });
 
@@ -207,6 +217,36 @@ export default function WalletSettings({
                 },
                 onFinish: () => {
                     setIsSavingNumberLocale(false);
+                },
+            },
+        );
+    };
+
+    const handleDateFormatChange = (nextDateFormat: DateFormat): void => {
+        if (isSavingDateFormat) {
+            return;
+        }
+
+        setDateFormatChoice(nextDateFormat);
+        setIsSavingDateFormat(true);
+
+        router.patch(
+            '/settings/wallets/date-format',
+            { date_format: nextDateFormat },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setShowDateFormatSaved(true);
+                    window.setTimeout(() => {
+                        setShowDateFormatSaved(false);
+                    }, 2500);
+                },
+                onError: () => {
+                    setDateFormatChoice(dateFormat);
+                    setShowDateFormatSaved(false);
+                },
+                onFinish: () => {
+                    setIsSavingDateFormat(false);
                 },
             },
         );
@@ -337,6 +377,55 @@ export default function WalletSettings({
                                 </span>
                             </div>
                         </div>
+
+                        <div className="rounded-lg border border-border bg-card/70 p-4">
+                            <label
+                                htmlFor="date-format"
+                                className="text-sm font-semibold text-foreground"
+                            >
+                                Date format
+                            </label>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                Every date in SpendLess and its emails is
+                                written this way.
+                            </p>
+
+                            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                                <div className="relative shrink-0">
+                                    <select
+                                        id="date-format"
+                                        value={dateFormatChoice}
+                                        onChange={(event) =>
+                                            handleDateFormatChange(
+                                                event.target
+                                                    .value as DateFormat,
+                                            )
+                                        }
+                                        disabled={isSavingDateFormat}
+                                        className="h-10 w-full appearance-none rounded-md border border-input bg-background pr-9 pl-3 text-sm"
+                                    >
+                                        {date_format_options.map((option) => (
+                                            <option key={option} value={option}>
+                                                {option} (
+                                                {formatMomentDate(
+                                                    new Date(),
+                                                    option,
+                                                )}
+                                                )
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <span className="text-xs text-muted-foreground">
+                                    {isSavingDateFormat
+                                        ? 'Saving date format...'
+                                        : showDateFormatSaved
+                                          ? 'Date format saved'
+                                          : 'Saved automatically'}
+                                </span>
+                            </div>
+                        </div>
                     </div>
 
                     {!hasAccounts ? (
@@ -415,7 +504,7 @@ export default function WalletSettings({
                                                             'enable_banking' &&
                                                         account.connection
                                                             .consent_valid_until
-                                                            ? ` • Access until ${formatDisplayDate(account.connection.consent_valid_until.slice(0, 10), number_locale.selected)}`
+                                                            ? ` • Access until ${formatDate(account.connection.consent_valid_until.slice(0, 10), dateFormat)}`
                                                             : ''}
                                                     </p>
                                                     {account.connection

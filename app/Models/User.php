@@ -38,6 +38,7 @@ class User extends Authenticatable implements FilamentUser, HasName
         'password',
         'preferred_base_currency',
         'preferred_number_locale',
+        'preferred_date_format',
         'password_set_at',
     ];
 

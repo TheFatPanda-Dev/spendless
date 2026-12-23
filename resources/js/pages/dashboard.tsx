@@ -21,6 +21,7 @@ import {
     PhoneAddButton,
     Panel,
     StackedBar,
+    useDateFormat,
     useLocale,
 } from '@/components/kit';
 import { PendingBadge } from '@/components/transaction-ledger';
@@ -29,13 +30,9 @@ import { useBankAccountLinkedRefresh } from '@/hooks/use-bank-account-linked-ref
 import { useSyncAllConnections } from '@/hooks/use-sync-all-connections';
 import AppLayout from '@/layouts/app-layout';
 import { openBankPopup } from '@/lib/bank-popup';
-import {
-    amountTone,
-    dateTextLocale,
-    formatDay,
-    formatMonth,
-    formatMoney,
-} from '@/lib/money';
+import { formatDate, formatMomentDate, formatTime } from '@/lib/dates';
+import type { DateFormat } from '@/lib/dates';
+import { amountTone, formatMonth, formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Month = { start: string; end: string };
@@ -152,7 +149,7 @@ function payee(transaction: RecentTransaction): string {
 /** Where a wallet's numbers come from and when: the source may truncate, the date never. */
 function freshness(
     wallet: WalletRow,
-    locale: string,
+    dateFormat: DateFormat,
 ): { source: string | null; verb: string | null; when: string | null } {
     const status = {
         needs_reauth: 'Reconnect needed',
@@ -171,14 +168,8 @@ function freshness(
     const date = new Date(wallet.last_synced_at);
     const sameDay = date.toDateString() === new Date().toDateString();
     const when = sameDay
-        ? new Intl.DateTimeFormat(locale, {
-              hour: '2-digit',
-              minute: '2-digit',
-          }).format(date)
-        : new Intl.DateTimeFormat(dateTextLocale(locale), {
-              day: 'numeric',
-              month: 'short',
-          }).format(date);
+        ? formatTime(date)
+        : formatMomentDate(date, dateFormat);
 
     return {
         source: wallet.institution ?? null,
@@ -390,6 +381,7 @@ function RecentActivity({
     transactions: RecentTransaction[];
 }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
     const monthName = formatMonth(month.start, locale, 'long').split(' ')[0];
 
     return (
@@ -463,9 +455,9 @@ function RecentActivity({
                                         </span>
                                         <span className="hidden text-base text-muted-foreground tablet:block">
                                             {transaction.date
-                                                ? formatDay(
+                                                ? formatDate(
                                                       transaction.date,
-                                                      locale,
+                                                      dateFormat,
                                                   )
                                                 : ''}
                                         </span>
@@ -559,7 +551,8 @@ function WalletLink({
     nested?: boolean;
 }) {
     const locale = useLocale();
-    const meta = freshness(wallet, locale);
+    const dateFormat = useDateFormat();
+    const meta = freshness(wallet, dateFormat);
 
     return (
         <Link
@@ -631,6 +624,7 @@ function WalletLink({
 
 function WalletGroup({ group }: { group: WalletGroupRow }) {
     const locale = useLocale();
+    const dateFormat = useDateFormat();
     const [open, setOpen] = useState(false);
     const first = group.wallets[0];
     const totals = groupTotals(group.wallets);
@@ -645,7 +639,7 @@ function WalletGroup({ group }: { group: WalletGroupRow }) {
         (wallet) =>
             wallet.status === 'needs_reauth' || wallet.status === 'sync_failed',
     );
-    const meta = freshness(warning ?? latest, locale);
+    const meta = freshness(warning ?? latest, dateFormat);
 
     return (
         <div>

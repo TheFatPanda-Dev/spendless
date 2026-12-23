@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\BankConnection;
 use App\Services\Subscriptions\Subscriptions;
+use App\Support\Localization\DateFormatOptions;
 use App\Support\Localization\NumberLocaleOptions;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -46,6 +47,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'number_locale' => NumberLocaleOptions::normalize((string) ($request->user()?->preferred_number_locale ?: 'en-GB')),
+            'date_format' => DateFormatOptions::forUser($request->user()),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

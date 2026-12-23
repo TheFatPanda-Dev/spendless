@@ -129,7 +129,7 @@ class WalletBankConnectionController extends Controller
             '%s allows %d syncs a day and today\'s are used. Next sync %s.',
             $connection->institution_name ?: 'This bank',
             SyncBudget::dailyLimit(),
-            SyncBudget::describeTime(SyncBudget::nextSyncAt($connection)),
+            SyncBudget::describeTime(SyncBudget::nextSyncAt($connection), $connection->user),
         );
     }
 

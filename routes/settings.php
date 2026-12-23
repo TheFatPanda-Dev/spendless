@@ -26,6 +26,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('settings.wallets.base-currency.update');
     Route::patch('settings/wallets/number-locale', [WalletAccountController::class, 'updateNumberLocale'])
         ->name('settings.wallets.number-locale.update');
+    Route::patch('settings/wallets/date-format', [WalletAccountController::class, 'updateDateFormat'])
+        ->name('settings.wallets.date-format.update');
     Route::delete('settings/wallets/accounts/{bankAccount}', [WalletAccountController::class, 'destroy'])
         ->name('settings.wallets.destroy');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');

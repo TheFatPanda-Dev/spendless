@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\BankTransaction;
 use App\Models\Subscription;
 use App\Services\Subscriptions\Subscriptions;
+use App\Support\Localization\DateFormatOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -33,6 +34,8 @@ class SubscriptionController extends Controller
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
             'ongoing' => ['sometimes', 'boolean'],
+        ], [
+            'date_format' => DateFormatOptions::validationMessage($user),
         ]);
 
         $endsOn = $validated['ends_on'] ?? null;
