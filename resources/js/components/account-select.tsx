@@ -93,7 +93,7 @@ function AccountItem({
     return (
         <SelectPrimitive.Item
             value={value}
-            className="flex min-h-11 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-[15px] outline-hidden select-none data-highlighted:bg-muted data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground"
+            className="flex min-h-8 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-[15px] outline-hidden select-none data-highlighted:bg-muted data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground pointer-coarse:min-h-10"
         >
             {/* An empty slot keeps "Not chosen" in line with the account names. */}
             {logo ?? <span className="size-6 shrink-0" />}
