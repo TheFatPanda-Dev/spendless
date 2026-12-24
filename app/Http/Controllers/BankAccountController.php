@@ -75,7 +75,7 @@ class BankAccountController extends Controller
             'categoryColors' => CategoryOptions::colors(),
             'tags' => $user->tags()->orderBy('name')->get(['id', 'name', 'color']),
             'transactions' => $transactions,
-            'transferAccounts' => collect($presenter->accountNames())->map(fn (string $name, int $id): array => ['id' => $id, 'name' => $name])->values(),
+            'transferAccounts' => $presenter->transferAccounts(),
             'addTransaction' => [
                 'accounts' => $bankAccount->connection?->isManual()
                     ? [['id' => $bankAccount->id, 'name' => (string) ($bankAccount->display_name ?: $bankAccount->name), 'currency' => strtoupper((string) ($bankAccount->currency ?: 'EUR'))]]

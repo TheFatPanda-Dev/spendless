@@ -22,6 +22,9 @@ class TransactionPresenter
     /** @var Collection<int|string, Category>|null */
     private ?Collection $categories = null;
 
+    /** @var Collection<int, BankAccount>|null */
+    private ?Collection $accounts = null;
+
     /** @var array<int, string>|null */
     private ?array $accountNames = null;
 
@@ -88,11 +91,38 @@ class TransactionPresenter
      */
     public function accountNames(): array
     {
-        return $this->accountNames ??= BankAccount::query()
-            ->whereIn('id', MonthlySpending::accountIds($this->user))
-            ->get(['id', 'name', 'display_name'])
+        return $this->accountNames ??= $this->accounts()
             ->mapWithKeys(fn (BankAccount $account): array => [$account->id => (string) ($account->display_name ?: $account->name ?: 'Account')])
             ->all();
+    }
+
+    /**
+     * The accounts to pick the other side of a transfer from, each with its bank's logo.
+     *
+     * @return list<array{id: int, name: string, logo: string|null, provider: string|null}>
+     */
+    public function transferAccounts(): array
+    {
+        return $this->accounts()
+            ->map(fn (BankAccount $account): array => [
+                'id' => $account->id,
+                'name' => $this->accountNames()[$account->id],
+                'logo' => $account->connection?->logoUrl(),
+                'provider' => $account->connection?->provider,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return Collection<int, BankAccount>
+     */
+    private function accounts(): Collection
+    {
+        return $this->accounts ??= BankAccount::query()
+            ->whereIn('id', MonthlySpending::accountIds($this->user))
+            ->with('connection:id,provider,institution_name,institution_logo')
+            ->get(['id', 'bank_connection_id', 'name', 'display_name']);
     }
 
     /**

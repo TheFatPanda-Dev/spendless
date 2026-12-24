@@ -130,7 +130,7 @@ class ActivityController extends Controller
             'filters' => $filters,
             'transactions' => $transactions,
             'transferSuggestions' => $presenter->transferSuggestions(),
-            'transferAccounts' => collect($presenter->accountNames())->map(fn (string $name, int $id): array => ['id' => $id, 'name' => $name])->values(),
+            'transferAccounts' => $presenter->transferAccounts(),
             'truncated' => $truncated,
             'totals' => $totals,
             'accounts' => $accounts->map(fn (BankAccount $account): array => [
