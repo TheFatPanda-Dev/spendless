@@ -25,7 +25,12 @@ export type TransferPair = {
     incoming: TransferSide;
 };
 
-export type TransferAccountOption = { id: number; name: string };
+export type TransferAccountOption = {
+    id: number;
+    name: string;
+    logo?: string | null;
+    provider?: string | null;
+};
 
 /** The transfer fields every presented transaction carries. */
 export type TransferFields = {

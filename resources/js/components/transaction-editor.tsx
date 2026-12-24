@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
+import { AccountSelect } from '@/components/account-select';
 import type { CategoryOptionLite } from '@/components/add-transaction-sheet';
 import { CategoryOptionList } from '@/components/category-picker';
 import type { PickerCategory, PickerGroup } from '@/components/category-picker';
@@ -11,6 +12,7 @@ import type {
     TransferFields,
 } from '@/components/transfer-link';
 import { Button } from '@/components/ui/button';
+import { hasFinePointer } from '@/lib/pointer';
 
 export type EditableTransaction = {
     id: number;
@@ -79,6 +81,9 @@ function CategoryList({
             groups={groups}
             selectedId={selectedId}
             onSelect={(option) => (option ? onSelect(option) : undefined)}
+            // Most edits are a new category, so typing starts there. Not on touch
+            // screens, where it would open the keyboard over the editor.
+            autoFocus={hasFinePointer()}
             className="max-h-80 rounded-xl border border-border bg-card"
         />
     );
@@ -235,30 +240,13 @@ export function TransactionEditor({
                 />
                 {isTransfer && otherAccounts.length > 0 ? (
                     <div className="mt-2 grid gap-2">
-                        <label className="grid gap-2">
-                            <span className="text-[15px] text-muted-foreground">
-                                {incoming ? 'From account' : 'To account'}
-                            </span>
-                            <select
-                                value={transferAccountId ?? ''}
-                                onChange={(event) =>
-                                    setTransferAccountId(
-                                        event.target.value === ''
-                                            ? null
-                                            : Number(event.target.value),
-                                    )
-                                }
-                                className={fieldClasses}
-                                disabled={saving}
-                            >
-                                <option value="">Not chosen</option>
-                                {otherAccounts.map((account) => (
-                                    <option key={account.id} value={account.id}>
-                                        {account.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
+                        <AccountSelect
+                            label={incoming ? 'From account' : 'To account'}
+                            accounts={otherAccounts}
+                            value={transferAccountId}
+                            onChange={setTransferAccountId}
+                            disabled={saving}
+                        />
                         {transaction.transfer_partner && !transferChanged ? (
                             <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5">
                                 <span className="grid min-w-0 gap-0.5">

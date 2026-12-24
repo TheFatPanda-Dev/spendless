@@ -282,6 +282,25 @@ class TransferMatchingTest extends TestCase
                         && $row['transfer_partner']['account'] === 'Nationwide')));
     }
 
+    public function test_accounts_to_choose_from_carry_their_banks_logo(): void
+    {
+        $bank = $this->account('Barclays', 'GBP');
+        $bank->connection->forceFill(['institution_logo' => 'https://example.com/barclays.png'])->save();
+        $cash = $this->account('Pocket money', 'GBP');
+        $cash->connection->forceFill(['provider' => 'manual'])->save();
+        $expected = [
+            ['id' => $bank->id, 'name' => 'Barclays', 'logo' => 'https://example.com/barclays.png', 'provider' => 'enable_banking'],
+            ['id' => $cash->id, 'name' => 'Pocket money', 'logo' => null, 'provider' => 'manual'],
+        ];
+
+        foreach ([route('activity.index'), route('accounts.show', $bank)] as $url) {
+            $this->actingAs($this->user)
+                ->get($url)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->where('transferAccounts', $expected));
+        }
+    }
+
     private function category(string $name): Category
     {
         return Category::query()->where('user_id', $this->user->id)->get()

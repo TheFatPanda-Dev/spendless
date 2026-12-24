@@ -122,9 +122,13 @@ export function CategoryOptionList({
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     onKeyDown={(event) => {
-                        if (event.key === 'Enter' && first) {
+                        if (event.key === 'Enter') {
                             event.preventDefault();
-                            onSelect(first);
+
+                            // Nothing typed yet: Enter must not pick whatever is on top.
+                            if (needle !== '' && first) {
+                                onSelect(first);
+                            }
                         }
                     }}
                     placeholder="Search categories"
